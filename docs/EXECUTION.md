@@ -121,8 +121,8 @@ Fallback only if the liquidity reached the liquidity manager instead of the pool
   jetton transfer of the token's liquidity re-minted to it.
 
 `--fallback` needs both the TON and the jettons in the liquidity manager wallet, and it re-checks the router wallet
-guard before sending. If only one leg came back, the other was accepted by STON.fi and waits in the liquidity
-manager's LP account; do not run `--fallback` then, run the plan-only command first and resolve that case by hand.
+guard before sending. If only one leg came back, the other was accepted by STON.fi and may sit in the token contract's LP
+account on the pool (SECURITY #22, no automatic recovery); do not run `--fallback` then, and resolve that case by hand.
 Graduation counts as complete only once the pool exists and the zero address holds its LP (check on tonviewer).
 
 When both assets are there, seed the pool from the liquidity manager and lock the LP:
