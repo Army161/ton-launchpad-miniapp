@@ -212,7 +212,7 @@ function FinishGraduation({ token, onDone }: { token: Token; onDone: (l: NonNull
     const done = await waitForToken(token.id, (l) => l.token.migrated);
     setPhase('idle');
     if (done) {
-      showToast('Liquidity is in the STON.fi pool and the LP is burned');
+      showToast('Migration sent. STON.fi is creating the pool; it can take a minute to appear there.');
       onDone(done);
     } else {
       showToast('Not confirmed yet. Check your wallet history before trying again.');

@@ -10,10 +10,13 @@ Telegram (open the app, connect a wallet, launch and trade a token). Image uploa
 until its pull request is merged on the founder's ask.
 
 **2026-12-02, PR #19 (not merged, not deployed): automatic graduation (ADR-014).** The buy that reaches 1,500 TON
-opens the STON.fi pool and burns the LP itself; proven in the sandbox (97/97) and on the mainnet fork against the real
+opens the STON.fi pool and burns the LP itself; proven in the sandbox (98/98) and on the mainnet fork against the real
 router. Takes effect only on a **new factory** (mainnet deploy needs the founder's go). Tokens on the first mainnet
 factory keep the old code; the app derives their addresses with that code (`src/lib/jettonVersions.ts`) and offers
-"Open the STON.fi pool" (one permissionless `Migrate`) once they graduate.
+"Open the STON.fi pool" (one permissionless `Migrate`) once they graduate. Review fixes: every send on the buy path
+carries `SendBounceIfActionFail` (an unpayable buy bounces the buyer's TON back), and the API keeps reading
+first-factory tokens after a switch. The fork rehearsal ran on 8405e53; the later contract change only adds that send
+flag, and the fork should be re-run once before the new factory is deployed.
 
 ## Gates
 

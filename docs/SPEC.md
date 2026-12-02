@@ -56,7 +56,8 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 - The buy that reaches the target also seeds a STON.fi v2 pool with the reserve and the remaining supply straight
   from the token contract, in the same transaction, and locks the LP at the zero address (ADR-009, ADR-014). No
   person, script or keeper is involved. The liquidity manager only receives liquidity if STON.fi refunds the
-  provision. Tokens from the first mainnet factory (before ADR-014) still need one permissionless `Migrate`, which
+  provision or a DEX leg bounces; it then seeds the pool by the fallback runbook (`docs/EXECUTION.md`). A buy that
+  cannot carry out its sends is rolled back and bounces the buyer's TON back. Tokens from the first mainnet factory (before ADR-014) still need one permissionless `Migrate`, which
   the token page offers as a button.
 - The founder is not required to spend 1,500 TON on mainnet to test it.
 

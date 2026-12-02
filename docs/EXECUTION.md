@@ -112,7 +112,13 @@ npm run graduate -- mainnet <tokenAddress>                    # plan only
 MAINNET_GO_LIVE_APPROVED=yes npm run graduate -- mainnet <tokenAddress> --execute
 ```
 
-Fallback only if STON.fi refunded the provision to the liquidity manager:
+Fallback only if the liquidity reached the liquidity manager instead of the pool. Check its history for either:
+
+- a STON.fi refund of the provision, or
+- a bounced DEX leg: a TON transfer from the token with the comment "Graduation liquidity (DEX bounced)", and/or a
+  jetton transfer of the token's liquidity re-minted to it.
+
+Then seed the pool from the liquidity manager and lock the LP:
 
 ```bash
 MAINNET_GO_LIVE_APPROVED=yes npm run graduate -- mainnet <tokenAddress> --fallback --ton=<refunded TON> --execute

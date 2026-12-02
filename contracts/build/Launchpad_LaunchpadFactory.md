@@ -1,6 +1,6 @@
 # Tact compilation report
 Contract: LaunchpadFactory
-BoC Size: 7916 bytes
+BoC Size: 7922 bytes
 
 ## Structures (Structs and Messages)
 Total structures: 38

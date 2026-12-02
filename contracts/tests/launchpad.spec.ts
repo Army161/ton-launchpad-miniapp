@@ -1169,6 +1169,31 @@ describe('Launchpad', () => {
             expect(res.transactions).not.toHaveTransaction({ from: jetton.address, to: ptonWallet.address });
         });
 
+        it('a graduating buy whose sends cannot be paid is rolled back and bounces to the buyer', async () => {
+            const { jetton } = await launch();
+            await raiseTo(jetton, GRADUATION_TARGET - toNano('10'));
+            const pre = await curve(jetton);
+            // Simulate a balance that no longer covers the books, so the pTON leg
+            // fails in the action phase.
+            const acc = await blockchain.getContract(jetton.address);
+            acc.balance = toNano('5');
+            const gross = tonForNetAmount(GRADUATION_TARGET - pre.realTonRaised);
+            const q = await jetton.getQuoteBuy(gross);
+            const malloryBefore = await tonBalance(mallory.address);
+            const res = await buy(jetton, mallory, gross, q.tokensOut);
+            expect(res.transactions).toHaveTransaction({ from: mallory.address, to: jetton.address, aborted: true });
+            // The buy message bounces back to the buyer with their TON.
+            expect(res.transactions).toHaveTransaction({ from: jetton.address, to: mallory.address, inMessageBounced: true });
+            expect(res.transactions).not.toHaveTransaction({ from: jetton.address, to: ptonWallet.address });
+            const after = await curve(jetton);
+            expect(after.graduated).toBe(false);
+            expect(after.migrated).toBe(false);
+            expect(after.realTonRaised).toBe(pre.realTonRaised);
+            expect(await balanceOf(jetton, mallory.address)).toBe(0n);
+            // Only gas is lost, not the buy amount.
+            expect(malloryBefore - (await tonBalance(mallory.address))).toBeLessThan(toNano('0.5'));
+        });
+
         it('if the DEX legs bounce, the liquidity falls back to the liquidity manager', async () => {
             // Misconfigured DEX: both addresses are uninitialised, so both legs bounce.
             const deadRouter = new Address(0, Buffer.alloc(32, 7));

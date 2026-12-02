@@ -1,6 +1,6 @@
 # Tact compilation report
 Contract: LaunchpadJetton
-BoC Size: 6963 bytes
+BoC Size: 6969 bytes
 
 ## Structures (Structs and Messages)
 Total structures: 38

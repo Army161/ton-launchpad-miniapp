@@ -153,7 +153,7 @@ contract LaunchpadJetton {
             send(SendParameters{
                 to: referrer!!,
                 value: referrerFee,
-                mode: SendPayGasSeparately,
+                mode: SendPayGasSeparately | SendBounceIfActionFail,
                 bounce: false,
                 body: "Referral fee".asComment(),
             });
@@ -181,8 +181,11 @@ contract LaunchpadJetton {
         }
 
         // The buyer's mint carries what is left: unused gas, plus the unused part
-        // of the DEX budget on the graduating buy.
-        self.mint(buyer, q.tokensOut, queryId, SendRemainingBalance, 0);
+        // of the DEX budget on the graduating buy. Every send on this path carries
+        // SendBounceIfActionFail: if any action cannot be carried out, the whole
+        // buy is rolled back and the buyer's TON bounces back to them, instead of
+        // staying in this contract.
+        self.mint(buyer, q.tokensOut, queryId, SendRemainingBalance | SendBounceIfActionFail, 0);
     }
 
     // ── Sell / burn ─────────────────────────────────────────────────────────
@@ -313,7 +316,7 @@ contract LaunchpadJetton {
         send(SendParameters{
             to: routerJettonWallet,
             value: DEX_JETTON_SIDE_VALUE,
-            mode: SendPayGasSeparately,
+            mode: SendPayGasSeparately | SendBounceIfActionFail,
             bounce: true,
             body: JettonTransferInternal{
                 queryId: queryId,
@@ -334,7 +337,7 @@ contract LaunchpadJetton {
         send(SendParameters{
             to: self.dex.ptonWallet,
             value: tonLiquidity + DEX_TON_SIDE_FWD + DEX_PTON_GAS,
-            mode: SendPayGasSeparately,
+            mode: SendPayGasSeparately | SendBounceIfActionFail,
             bounce: true,
             body: beginCell()
                 .storeUint(PTON_TON_TRANSFER_OP, 32)
@@ -419,7 +422,7 @@ contract LaunchpadJetton {
             send(SendParameters{
                 to: self.creator,
                 value: creatorFee,
-                mode: SendPayGasSeparately,
+                mode: SendPayGasSeparately | SendBounceIfActionFail,
                 bounce: false,
                 body: "Creator fee".asComment(),
             });
@@ -428,7 +431,7 @@ contract LaunchpadJetton {
             send(SendParameters{
                 to: self.treasury,
                 value: platformFee,
-                mode: SendPayGasSeparately,
+                mode: SendPayGasSeparately | SendBounceIfActionFail,
                 bounce: false,
                 body: "Platform fee".asComment(),
             });

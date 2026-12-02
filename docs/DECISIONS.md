@@ -178,8 +178,15 @@ anywhere: the curve was closed and the pool did not exist.
 - The DEX gas still comes from the reserve (`DEX_MIGRATION_COST`, 0.65 TON), so the graduating buyer attaches the usual
   `BUY_GAS` and pays nothing extra; the unused part of the DEX budget (about 0.04 TON) comes back to them with the
   change. Measured in the sandbox: the graduating buy costs the buyer less than an ordinary buy's gas.
-- If any action fails, the whole buy fails and is refunded: a token can never be left graduated without its pool.
-  A buy that fails its slippage check changes nothing, as before.
+- Two different failures, handled differently:
+  - Inside the buy (a check fails, or a send cannot be carried out in the action phase): the transaction is rolled
+    back, so the token is not graduated and nothing is sent. Every send on the buy path carries
+    `SendBounceIfActionFail`, so the buyer's TON bounces back to them minus gas instead of staying in the contract.
+    A buy that fails its slippage check changes nothing, as before.
+  - After the buy, in STON.fi (a DEX leg bounces, or the router refunds the provision): the buy has already succeeded
+    and the token is graduated and migrated. A bounced jetton leg is re-minted to the liquidity manager and a bounced
+    TON leg is forwarded to it ("Graduation liquidity (DEX bounced)"); a router refund also goes to the liquidity
+    manager. The pool is then seeded by the fallback in `docs/EXECUTION.md`. Sandbox and fork tests cover both.
 - `Migrate` stays as a permissionless fallback with the same checks; on the new code it can only answer
   "Already migrated". The bounce handler now only treats a bounce from the router's own jetton wallet as a failed DEX
   leg, so a buyer's mint is never redirected.
@@ -187,7 +194,9 @@ anywhere: the curve was closed and the pool did not exist.
 - Contract change, so it needs a **new factory**. Tokens already launched on the first mainnet factory
   (`EQBJLEGj…-55`, deployed 2026-11-19) keep the ADR-009 code forever: they still stop at `graduated`. For them the
   token page shows "Open the STON.fi pool", which sends `Migrate` from any connected wallet (0.1 TON attached, unused
-  part refunded); `graduate.ts` still works too.
+  part refunded); `graduate.ts` still works too. After the app switches to a new factory, the API still accepts
+  tokens of the factories in `LEGACY_V1_FACTORIES`, so their token pages and the button keep working from a direct
+  link; the Home list only lists launches of the configured factory.
 - The app and API derive a token's address from its factory's code version: `src/lib/jettonVersions.ts` keeps the
   pre-ADR-014 token code (cell hash `7ee01e78…7929`) for the factories deployed before it (first mainnet factory,
   testnet factory) and uses the current code for every other factory. Without it, existing tokens would fail the

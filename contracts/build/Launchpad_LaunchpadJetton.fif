@@ -584,7 +584,7 @@ PROGRAM{
     OVER
     0 GTINT
     IF:<{
-      1 PUSHINT
+      17 PUSHINT
       FALSE
           B{b5ee9c7241010101001100001e0000000043726561746f72206665653ef340c4} B>boc PUSHREF
       22 s() PUSH
@@ -664,7 +664,7 @@ PROGRAM{
     DUP
     0 GTINT
     IF:<{
-      1 PUSHINT
+      17 PUSHINT
       FALSE
           B{b5ee9c7241010101001200002000000000506c6174666f726d2066656575ee76c0} B>boc PUSHREF
       18 s() PUSH
@@ -806,7 +806,7 @@ PROGRAM{
     86400 PUSHINT
     ADD
     300000000 PUSHINT
-    1 PUSHINT
+    17 PUSHINT
     TRUE
         MYADDR
     26 s() PUSH
@@ -951,7 +951,7 @@ PROGRAM{
     s2 23 s() XCHG
     s1 22 s() XCHG
     s0 24 s() XCHG
-    1 PUSHINT
+    17 PUSHINT
     s0 21 s() XCHG
     TRUE
     s0 25 s() XCHG
@@ -1272,7 +1272,7 @@ PROGRAM{
     IF:<{
       24 s() PUSH
       __tact_not_null INLINECALLDICT
-      1 PUSHINT
+      17 PUSHINT
       FALSE
           B{b5ee9c7241010101001200002000000000526566657272616c206665656befcb15} B>boc PUSHREF
       30 s() PUSH
@@ -1423,7 +1423,7 @@ PROGRAM{
     s3 s5 XCHG
     s4 s1 s3 XCHG3
     -ROT
-    7 PUSHPOW2
+    144 PUSHINT
     0 PUSHINT
     $LaunchpadJetton$_fun_mint INLINECALLDICT
   }>

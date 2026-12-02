@@ -3,7 +3,7 @@ import { TonClient } from '@ton/ton';
 import { LaunchpadJetton } from '../../src/contracts/LaunchpadJetton.js';
 import { JettonWallet } from '../../src/contracts/JettonWallet.js';
 import { METADATA_LIMITS, parseOnchainContent } from '../../src/lib/metadata.js';
-import { jettonAddress } from '../../src/lib/jettonVersions.js';
+import { isLegacyFactory, jettonAddress } from '../../src/lib/jettonVersions.js';
 import { callPolicy, getterExitCode, toncenterSession, type ToncenterSession } from './toncenter.js';
 
 const OP_JETTON_SETUP = 0x4c500002;
@@ -87,7 +87,7 @@ const url = (text: string | undefined) => (text !== undefined && text.length <= 
 
 /**
  * Reads a jetton and proves it came from our factory: the curve must name our
- * factory, and its address must be the one the factory derives for
+ * factory (or one of our pre-ADR-014 factories in LEGACY_V1_FACTORIES), and its address must be the one the factory derives for
  * (creator, salt). Anything else returns null, so a look-alike contract can
  * never be listed. A getter exit code (no such getter, or no contract at the
  * address) also returns null. When the chain cannot be read, this throws
@@ -101,9 +101,11 @@ export async function readLaunchpadToken(address: Address, factory: Address, cha
     if (getterExitCode(e) !== null) return null;
     throw e;
   });
-  if (!state || !state.initialized || !state.factory.equals(factory)) return null;
-  // Derived with the token code this factory deploys (ADR-014 changed it; older factories keep theirs).
-  const expected = await jettonAddress(factory, state.creator, state.salt);
+  // Our factory, or a factory of ours from before ADR-014: after a switch to a new factory, tokens launched on the
+  // old one keep their page (and their "Open the STON.fi pool" button).
+  if (!state || !state.initialized || !(state.factory.equals(factory) || isLegacyFactory(state.factory))) return null;
+  // Derived with the token code that factory deploys (ADR-014 changed it; older factories keep theirs).
+  const expected = await jettonAddress(state.factory, state.creator, state.salt);
   if (!expected.equals(address)) return null;
 
   const key = address.toRawString();

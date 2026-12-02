@@ -5,6 +5,7 @@ import { listLaunches, readHolderBalance, readLaunchpadToken, type ChainSession 
 import { ChainUnavailableError } from '../api/_lib/toncenter';
 import { LaunchpadJetton, type CurveState, type JettonData } from '../src/contracts/LaunchpadJetton';
 import { buildOnchainContent } from '../src/lib/metadata';
+import { jettonAddress } from '../src/lib/jettonVersions';
 
 const FACTORY = Address.parse('EQD__________________________________________0vo');
 const CREATOR = Address.parse('UQCD39VS5jcptHL8vMjEXrzGaRcCVYto7HUn4bpAOg8xqEBI');
@@ -118,6 +119,18 @@ describe('readLaunchpadToken', () => {
     await expect(readLaunchpadToken(t.address, FACTORY, otherFactory.session)).resolves.toBeNull();
     const lookAlike = fakeChain({ curve: async () => ({ ...t.state, salt: 8n }) });
     await expect(readLaunchpadToken(t.address, FACTORY, lookAlike.session)).resolves.toBeNull();
+  });
+
+  it('still reads a token of the first mainnet factory after a switch to a newer factory, derived with its old code', async () => {
+    const first = Address.parse('EQBJLEGjCAaZ7hLmW1LoJNa59nU6h4F56vhlk4s-4GKh9-55');
+    const t = await launched();
+    const address = await jettonAddress(first, CREATOR, t.state.salt);
+    const chain = fakeChain({ curve: async () => ({ ...t.state, factory: first, graduated: true }), jetton: async () => t.data });
+    await expect(readLaunchpadToken(address, FACTORY, chain.session)).resolves.toMatchObject({ name: 'Super Doge', graduated: true });
+    // The same curve at the address the current code would derive is not that factory's token.
+    const current = (await LaunchpadJetton.fromInit(first, CREATOR, t.state.salt)).address;
+    const lookAlike = fakeChain({ curve: async () => ({ ...t.state, factory: first }) });
+    await expect(readLaunchpadToken(current, FACTORY, lookAlike.session)).resolves.toBeNull();
   });
 
   it('calls a non-basechain address not ours without a request', async () => {
