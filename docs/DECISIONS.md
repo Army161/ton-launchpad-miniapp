@@ -190,7 +190,8 @@ anywhere: the curve was closed and the pool did not exist.
 - `Migrate` stays as a permissionless fallback with the same checks; on the new code it can only answer
   "Already migrated". The bounce handler now only treats a bounce from the router's own jetton wallet as a failed DEX
   leg, so a buyer's mint is never redirected.
-- `progressBps` reads 100% once graduated (it used to fall to 0 when the reserve left).
+- `progressBps` reads 100% once graduated (it used to fall to 0 when the reserve left). Migration empties the curve's
+  token reserve, so the app shows a migrated token's last curve price (virtualTon² / k) instead of no price.
 - Contract change, so it needs a **new factory**. Tokens already launched on the first mainnet factory
   (`EQBJLEGj…-55`, deployed 2026-11-19) keep the ADR-009 code forever: they still stop at `graduated`. For them the
   token page shows "Open the STON.fi pool", which sends `Migrate` from any connected wallet (0.1 TON attached, unused

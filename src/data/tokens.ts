@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CurveReserves } from '../lib/contracts';
-import { spotPriceTon } from '../lib/contracts';
+import { spotPriceTon, VIRTUAL_TON, VIRTUAL_TOKENS } from '../lib/contracts';
 import { CONFIG } from '../lib/config';
 import { fetchLaunchpadToken, type TokenView } from '../lib/launchpadApi';
 
@@ -41,9 +41,18 @@ export function getToken(id: string): Token | undefined {
   return liveById.get(id);
 }
 
+/**
+ * Migration empties the curve's token reserve but keeps its TON reserve, so a migrated token has no spot price. Show
+ * the last curve price instead: on x*y=k the token reserve was k / virtualTon, so the price was virtualTon² / k.
+ */
+function lastCurvePriceTon(virtualTon: bigint): number {
+  if (virtualTon <= 0n) return 0;
+  return Number(virtualTon) ** 2 / (Number(VIRTUAL_TON) * Number(VIRTUAL_TOKENS));
+}
+
 export function launchpadToToken(v: TokenView): Token {
   const reserves = { virtualTon: BigInt(v.virtualTon), virtualTokens: BigInt(v.virtualTokens) };
-  const priceTon = spotPriceTon(reserves);
+  const priceTon = reserves.virtualTokens === 0n ? lastCurvePriceTon(reserves.virtualTon) : spotPriceTon(reserves);
   return {
     id: v.address,
     name: v.name || 'Unnamed',

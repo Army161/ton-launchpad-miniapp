@@ -108,6 +108,19 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+describe('launchpadToToken', () => {
+  it('prices a migrated token at its last curve price instead of showing none', () => {
+    // Just before migration: the curve's token reserve is k / virtualTon.
+    const virtualTon = 1_530_000_000_000n;
+    const k = 30_000_000_000n * 10n ** 18n;
+    const before = launchpadToToken({ ...view('m'), virtualTon: String(virtualTon), virtualTokens: String(k / virtualTon) });
+    const after = launchpadToToken({ ...view('m'), virtualTon: String(virtualTon), virtualTokens: '0', graduated: true, migrated: true });
+    expect(after.priceTon).toBeGreaterThan(0);
+    expect(after.priceTon / before.priceTon).toBeCloseTo(1, 6);
+    expect(after.marketCapTon).toBeCloseTo(after.priceTon * 1e9);
+  });
+});
+
 describe('useToken', () => {
   it('retries a failed lookup while a copy from the list is shown, and is live only once a lookup succeeds', async () => {
     registerLiveTokens([launchpadToToken(view('listed', 1))]);
