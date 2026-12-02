@@ -103,8 +103,9 @@ brings the deploy button back at once. Another wallet gets another factory addre
 ## Graduation trigger
 
 Tokens from a factory built with ADR-014 need nothing when both DEX legs succeed: the graduating buy seeds STON.fi
-and locks the LP. If a leg bounces or STON.fi refunds, the pool is not created and the liquidity sits with the
-liquidity manager; check its history as described below before treating the pool as created. Tokens from
+and locks the LP. If a leg bounces or STON.fi refunds, the pool is not created: the returned leg goes to the
+liquidity manager, and the other leg may come back too or stay in the token contract's LP account (SECURITY #22).
+Check as described below before treating the pool as created. Tokens from
 the first mainnet factory (`EQBJLEGj…-55`) stop at `graduated` and need one permissionless `Migrate`: tap "Open the
 STON.fi pool" on the token page from any wallet, or use the script (ADR-009).
 
