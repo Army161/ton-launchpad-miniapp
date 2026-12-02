@@ -91,8 +91,9 @@ Both: /setmenubutton → your bot → same URL
 
 ## 7. At graduation (1,500 TON raised)
 
-Anyone sends `Migrate` (`docs/EXECUTION.md` → "Graduation trigger"); the token contract seeds the STON.fi pool and
-the LP goes to the zero address. Check on tonviewer that the pool exists and the LP holder is the zero address.
+On a factory with ADR-014 the graduating buy seeds the STON.fi pool itself and the LP goes to the zero address.
+On the first mainnet factory anyone taps "Open the STON.fi pool" on the token page, which sends `Migrate`
+(`docs/EXECUTION.md` → "Graduation trigger"). Check on tonviewer that the pool exists and the LP holder is the zero address.
 
 ## Custom domain (later)
 

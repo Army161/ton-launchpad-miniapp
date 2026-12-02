@@ -43,6 +43,9 @@ Contract tests are in `contracts/tests/launchpad.spec.ts`; app tests in `tests/*
 | Graduation once, curve closed | "graduates exactly at the target, once…", "migrates liquidity exactly once…" | late buy/sell fail; second Migrate fails | yes | PASS |
 | Post-graduation state | "migrates liquidity…" | supply = 1B, mintable false, reserve moved | yes | PASS |
 | Gas budgets sufficient | "gas: buy and sell fit…" | buy < 0.1, sell < 0.1 TON | buy ≈ 0.028, sell ≈ 0.003 TON net | PASS |
+| Automatic graduation (ADR-014) | "seeds STON.fi straight from the curve…" (now driven by the graduating buy), "graduates when a buy overshoots…", "graduates exactly at the target…" | the buy that reaches 1,500 TON sends both `provide_lp` legs, LP to zero address, buyer gets exactly the quoted tokens; `migrated` true, reserve 0, supply 1B after that buy alone; a later `Migrate` fails "Already migrated" | yes (2026-12-02) | PASS |
+| Graduating buy needs no extra TON | "the graduating buy needs no extra TON…" | no aborted transaction; buyer's cost net of the trade < `BUY_GAS` | ≈ −0.008 TON (the unused DEX budget comes back) | PASS |
+| Failed graduating buy changes nothing | "a graduating buy that fails its slippage check…" | not graduated, not migrated, reserve unchanged, no DEX leg | yes | PASS |
 
 ## App and API
 

@@ -11,7 +11,7 @@ Telegram ──► Mini App (Vite/React, Vercel static) ──TON Connect──�
 | Contract | Role |
 |---|---|
 | `LaunchpadFactory` | Receives `CreateToken`, deploys a `LaunchpadJetton` at `initOf(factory, creator, salt)` and sends it `JettonSetup` with the treasury and liquidity manager fixed at factory deploy. Holds no user funds. |
-| `LaunchpadJetton` | TEP-74 jetton minter **and** bonding curve. Buys mint to the buyer's wallet; sells arrive as burn notifications from the seller's own wallet. Keeps the TON reserve (`realTonRaised`) locked with `nativeReserve` on every trade. Pays fees on every trade. Graduates at 1,500 TON; `Migrate` moves liquidity out once. |
+| `LaunchpadJetton` | TEP-74 jetton minter **and** bonding curve. Buys mint to the buyer's wallet; sells arrive as burn notifications from the seller's own wallet. Keeps the TON reserve (`realTonRaised`) locked with `nativeReserve` on every trade. Pays fees on every trade. Graduates at 1,500 TON and, in the same buy, moves the liquidity to STON.fi once (ADR-014); `Migrate` is the fallback. |
 | `JettonWallet` | Standard TEP-74 wallet. Forwards the burn custom payload so the curve can read the seller's minimum TON. |
 
 ### Messages
@@ -22,7 +22,7 @@ Telegram ──► Mini App (Vite/React, Vercel static) ──TON Connect──�
 | `0x4c500002` | `JettonSetup{…}` | factory → new jetton (once) |
 | `0x4c500003` | `Buy{queryId, tonAmount, minTokensOut}` | trader → jetton; value ≥ tonAmount + 0.1 TON |
 | `0x595f07bc` | TEP-74 `burn` with custom payload `SELL(0x53454c4c) minTonOut:coins` | trader → own jetton wallet; value ≥ 0.07 TON |
-| `0x4c500004` | `Migrate{queryId}` | anyone → graduated jetton |
+| `0x4c500004` | `Migrate{queryId}` | anyone → graduated jetton (fallback; first-factory tokens only need it) |
 | `0x4c500005` | `FactoryWithdraw` | factory owner → factory (recovers TON from bounced deploys only) |
 
 Events are emitted as external messages: `TokenLaunched`, `TradeEvent`, `ReferralPaidEvent`, `GraduatedEvent`,
@@ -43,11 +43,11 @@ contract balance ≥ `realTonRaised` + storage buffer.
 ### Graduation
 
 The buy that brings `realTonRaised` to ≥ 1,500 TON sets `graduated`; buys and curve sells then fail (and refund).
-`Migrate` (permissionless, anyone can send it with 0.05 TON) seeds the STON.fi v2 pool from the contract itself
-(ADR-009): it mints the remaining curve inventory (`virtualTokens`, ≈ 19.6M tokens at exactly 1,500 TON) straight to
+That same buy seeds the STON.fi v2 pool from the contract itself (ADR-009, ADR-014; before ADR-014 this took a
+separate permissionless `Migrate`, still accepted as a fallback): it mints the remaining curve inventory (`virtualTokens`, ≈ 19.6M tokens at exactly 1,500 TON) straight to
 the router's jetton wallet and sends the reserve minus 0.65 TON of DEX gas to the router's pTON wallet. Both legs
 carry the same STON.fi `provide_lp` payload: LP receiver = the zero address (locked for good), `min_lp_out` = 99% of
-`sqrt(ton × tokens)`, refund address = the liquidity manager, excesses = the treasury, 15-minute deadline. Nobody
+`sqrt(ton × tokens)`, refund address = the liquidity manager, excesses = the treasury, one-day deadline. Nobody
 holds the liquidity on the normal path. The final curve price and the pool's opening price match to within ~2%.
 If STON.fi refunds the provision (a pool created earlier at another price fails `min_lp_out`) or a leg bounces, the
 liquidity goes to the liquidity manager, which seeds manually with `graduate.ts --fallback`.

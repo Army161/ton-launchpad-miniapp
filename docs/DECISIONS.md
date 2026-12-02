@@ -163,3 +163,30 @@ models people know (Gemini Nano Banana, ChatGPT, Grok, Meta AI).
   be stored or sent back through the 4.5 MB response limit).
 - Consequence: prompts leave the platform (to Vercel and the chosen provider); `public/privacy.html` says so. The
   metadata still only stores an https URL, so the contracts and the token format are unchanged.
+
+## ADR-014 The graduating buy opens the STON.fi pool itself (automatic graduation)
+
+Decided by the founder on 2026-12-02 ("make migration fully automatic so it needs no manual step"). Under ADR-009 a
+token stopped at `graduated` and its liquidity moved only when someone sent `Migrate`. That is permissionless, but in
+practice it needed a person, a script (`graduate.ts`) or a keeper, and until then the token could not be traded
+anywhere: the curve was closed and the pool did not exist.
+
+- The buy that brings `realTonRaised` to 1,500 TON or more now runs the migration in the same transaction: it reserves
+  only the storage buffer, pays the trade fees, sends both STON.fi `provide_lp` legs exactly as ADR-009 describes
+  (same payloads, LP to the zero address, `min_lp_out`, refund to the liquidity manager, one-day deadline), then mints
+  the buyer's tokens with what is left. The pool exists, with its LP burned, the moment the token graduates.
+- The DEX gas still comes from the reserve (`DEX_MIGRATION_COST`, 0.65 TON), so the graduating buyer attaches the usual
+  `BUY_GAS` and pays nothing extra; the unused part of the DEX budget (about 0.04 TON) comes back to them with the
+  change. Measured in the sandbox: the graduating buy costs the buyer less than an ordinary buy's gas.
+- If any action fails, the whole buy fails and is refunded: a token can never be left graduated without its pool.
+  A buy that fails its slippage check changes nothing, as before.
+- `Migrate` stays as a permissionless fallback with the same checks; on the new code it can only answer
+  "Already migrated". The bounce handler now only treats a bounce from the router's own jetton wallet as a failed DEX
+  leg, so a buyer's mint is never redirected.
+- `progressBps` reads 100% once graduated (it used to fall to 0 when the reserve left).
+- Contract change, so it needs a **new factory**. Tokens already launched on the first mainnet factory
+  (`EQBJLEGj…-55`, deployed 2026-11-19) keep the ADR-009 code forever: they still stop at `graduated`. For them the
+  token page shows "Open the STON.fi pool", which sends `Migrate` from any connected wallet (0.1 TON attached, unused
+  part refunded); `graduate.ts` still works too.
+- Proof: sandbox tests (exact legs, gas, slippage failure, bounce fallback) and the mainnet-fork rehearsal
+  (`npm run rehearse:fork`), which now sends no `Migrate` and requires the pool and the burned LP after the buy alone.

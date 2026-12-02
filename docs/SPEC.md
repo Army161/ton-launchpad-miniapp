@@ -53,9 +53,11 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 ## Graduation
 
 - Proven by deterministic sandbox tests (below / at / above target, exactly once, curve closed afterwards).
-- After graduation anyone can trigger `Migrate`, which seeds a STON.fi v2 pool with the reserve and the remaining
-  supply straight from the token contract and locks the LP at the zero address (ADR-009). The liquidity manager only
-  receives liquidity if STON.fi refunds the provision.
+- The buy that reaches the target also seeds a STON.fi v2 pool with the reserve and the remaining supply straight
+  from the token contract, in the same transaction, and locks the LP at the zero address (ADR-009, ADR-014). No
+  person, script or keeper is involved. The liquidity manager only receives liquidity if STON.fi refunds the
+  provision. Tokens from the first mainnet factory (before ADR-014) still need one permissionless `Migrate`, which
+  the token page offers as a button.
 - The founder is not required to spend 1,500 TON on mainnet to test it.
 
 ## External feeds

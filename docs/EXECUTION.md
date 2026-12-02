@@ -45,7 +45,7 @@ Needs: a testnet deployer wallet (Tonkeeper → Settings → Dev mode → Testne
    build graduates at 1.5 TON. With ~3 TON in the deployer and `STON_ROUTER_ADDRESS` set to the STON.fi testnet v2
    router and `STON_PTON_MASTER_ADDRESS` set to its pTON master (STON.fi has no testnet API; values in `.env.example`):
    `cd contracts && npm run rehearse:graduation -- --execute --env-file ../.env.testnet`. It deploys a rehearsal factory, launches a token,
-   buys past the target, sends `Migrate` and prints the pool and the zero-address LP wallet. PASS = the pool shows
+   buys past the target (that buy migrates by itself, ADR-014) and prints the pool and the zero-address LP wallet. PASS = the pool shows
    both reserves and the LP sits at the zero address. The rehearsal factory is never used by the app.
    `REHEARSAL_TARGET_TON=1` makes it fit in one 2 TON faucet drip (about 1.7 TON).
    Known limit (2026-11-14): STON.fi's published testnet router (CPI v2.1.0, `kQALh-…Wk0v`) aborts every call with
@@ -102,7 +102,9 @@ brings the deploy button back at once. Another wallet gets another factory addre
 
 ## Graduation trigger
 
-`Migrate` is permissionless; the contract seeds STON.fi and locks the LP itself (ADR-009).
+Tokens from a factory built with ADR-014 need nothing: the graduating buy seeds STON.fi and locks the LP. Tokens from
+the first mainnet factory (`EQBJLEGj…-55`) stop at `graduated` and need one permissionless `Migrate`: tap "Open the
+STON.fi pool" on the token page from any wallet, or use the script (ADR-009).
 
 ```bash
 cd contracts
