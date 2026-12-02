@@ -3,6 +3,7 @@ import { TonClient } from '@ton/ton';
 import { LaunchpadJetton } from '../../src/contracts/LaunchpadJetton.js';
 import { JettonWallet } from '../../src/contracts/JettonWallet.js';
 import { METADATA_LIMITS, parseOnchainContent } from '../../src/lib/metadata.js';
+import { jettonAddress } from '../../src/lib/jettonVersions.js';
 import { callPolicy, getterExitCode, toncenterSession, type ToncenterSession } from './toncenter.js';
 
 const OP_JETTON_SETUP = 0x4c500002;
@@ -101,8 +102,9 @@ export async function readLaunchpadToken(address: Address, factory: Address, cha
     throw e;
   });
   if (!state || !state.initialized || !state.factory.equals(factory)) return null;
-  const expected = await LaunchpadJetton.fromInit(factory, state.creator, state.salt);
-  if (!expected.address.equals(address)) return null;
+  // Derived with the token code this factory deploys (ADR-014 changed it; older factories keep theirs).
+  const expected = await jettonAddress(factory, state.creator, state.salt);
+  if (!expected.equals(address)) return null;
 
   const key = address.toRawString();
   let meta = metadataCache.get(key);

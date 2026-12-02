@@ -188,5 +188,9 @@ anywhere: the curve was closed and the pool did not exist.
   (`EQBJLEGj…-55`, deployed 2026-11-19) keep the ADR-009 code forever: they still stop at `graduated`. For them the
   token page shows "Open the STON.fi pool", which sends `Migrate` from any connected wallet (0.1 TON attached, unused
   part refunded); `graduate.ts` still works too.
+- The app and API derive a token's address from its factory's code version: `src/lib/jettonVersions.ts` keeps the
+  pre-ADR-014 token code (cell hash `7ee01e78…7929`) for the factories deployed before it (first mainnet factory,
+  testnet factory) and uses the current code for every other factory. Without it, existing tokens would fail the
+  API's address check and launches on the old factory would wait at the wrong address.
 - Proof: sandbox tests (exact legs, gas, slippage failure, bounce fallback) and the mainnet-fork rehearsal
   (`npm run rehearse:fork`), which now sends no `Migrate` and requires the pool and the burned LP after the buy alone.

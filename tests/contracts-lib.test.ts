@@ -1,4 +1,5 @@
-import { Address, beginCell, toNano } from '@ton/core';
+import { Address, beginCell, contractAddress, toNano } from '@ton/core';
+import { isLegacyFactory, JETTON_CODE_V1 } from '../src/lib/jettonVersions';
 import { describe, expect, it } from 'vitest';
 import { storeBuy, storeCreateToken } from '../src/contracts/LaunchpadFactory';
 import { JettonWallet, storeJettonBurn } from '../src/contracts/JettonWallet';
@@ -67,6 +68,22 @@ describe('message encoding matches the compiled contract ABI', () => {
     expect((await computeJettonAddress(A, B, 1234n)).equals(expected.address)).toBe(true);
     const factory = await LaunchpadFactory.fromInit(A, A, A, { $$type: 'DexConfig', router: B, ptonWallet: B });
     expect(factory.address.workChain).toBe(0);
+  });
+
+  it('derives tokens of factories deployed before ADR-014 with the code those factories deploy', async () => {
+    // The pre-ADR-014 token code is exactly the one built at 11da46b (cell hash of its code.boc).
+    expect(JETTON_CODE_V1.hash().toString('hex')).toBe('7ee01e78d5018f48962be5b95788c4785c19960c2cd089c5880c401f963d7929');
+    const mainnetV1 = Address.parse('EQBJLEGjCAaZ7hLmW1LoJNa59nU6h4F56vhlk4s-4GKh9-55');
+    const testnetV1 = Address.parse('kQBHQEBnG5xWWNNCZr6C81vZv1jJij3KyJkiTJjtMXXwhRnx');
+    for (const f of [mainnetV1, testnetV1]) {
+      expect(isLegacyFactory(f)).toBe(true);
+      const current = await LaunchpadJetton.init(f, B, 7n);
+      const legacy = contractAddress(0, { code: JETTON_CODE_V1, data: current.data });
+      const derived = await computeJettonAddress(f, B, 7n);
+      expect(derived.equals(legacy)).toBe(true);
+      expect(derived.equals(contractAddress(0, current))).toBe(false);
+    }
+    expect(isLegacyFactory(A)).toBe(false);
   });
 
   it('derives holder wallets with the token\'s DEX router, as the token contract does (ADR-010)', async () => {

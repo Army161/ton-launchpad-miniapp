@@ -1,6 +1,6 @@
 import { Address, beginCell, type Cell, toNano } from '@ton/core';
 import { JettonWallet } from '../contracts/JettonWallet';
-import { LaunchpadJetton } from '../contracts/LaunchpadJetton';
+import { jettonAddress } from './jettonVersions';
 import { CONFIG } from './config';
 
 // Mirrors contracts/contracts/messages.tact. The unit tests encode against the
@@ -52,8 +52,9 @@ export function randomSalt(): bigint {
   return bytes.reduce((acc, b) => (acc << 8n) | BigInt(b), 0n);
 }
 
+/** The token's address for this factory's code version (see `jettonVersions.ts`). */
 export async function computeJettonAddress(factory: Address, creator: Address, salt: bigint): Promise<Address> {
-  return (await LaunchpadJetton.fromInit(factory, creator, salt)).address;
+  return jettonAddress(factory, creator, salt);
 }
 
 /**
