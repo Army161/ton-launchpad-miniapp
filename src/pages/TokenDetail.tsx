@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { Address } from '@ton/core';
 import { BondingCurve } from '../components/BondingCurve';
 import { TokenAvatar } from '../components/TokenAvatar';
 import { TokenUnavailable } from '../components/TokenUnavailable';
@@ -15,8 +17,12 @@ import {
   IconVerified,
   IconWallet,
 } from '../components/Icons';
-import { useToken } from '../data/tokens';
-import { CONFIG, explorerUrl } from '../lib/config';
+import { useToast } from '../context/ToastContext';
+import { useWallet } from '../context/WalletContext';
+import { useToken, type Token } from '../data/tokens';
+import { buildMigrateBody, MIGRATE_VALUE } from '../lib/contracts';
+import { CONFIG, explorerUrl, friendlyAddress } from '../lib/config';
+import { waitForToken } from '../lib/launchpadApi';
 import styles from './TokenDetail.module.css';
 
 export function TokenDetail() {
@@ -24,7 +30,7 @@ export function TokenDetail() {
   // Create sends a launch here before it is confirmed: keep looking for the token for a while.
   const location = useLocation();
   const launched = (location.state as { launched?: boolean } | null)?.launched === true;
-  const { token, status, live, checking, retry } = useToken(id, undefined, { retryNotFound: launched });
+  const { token, status, live, checking, retry, apply } = useToken(id, undefined, { retryNotFound: launched });
 
   if (status === 'loading') {
     return (
@@ -148,6 +154,10 @@ export function TokenDetail() {
 
       {token.description && <p className="muted" style={{ fontSize: 13 }}>{token.description}</p>}
 
+      {token.source === 'launchpad' && token.graduated && token.migrated === false && (
+        <FinishGraduation token={token} onDone={apply} />
+      )}
+
       <div className={styles.actions}>
         {onCurve ? (
           <>
@@ -167,6 +177,58 @@ export function TokenDetail() {
           </a>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Tokens from the first mainnet factory stop at "graduated": their liquidity moves to STON.fi only when someone sends
+ * Migrate. Anyone can, from any wallet; the contract pays the DEX gas from the reserve and returns the unused TON.
+ * Tokens from the current factory migrate on the graduating buy itself (ADR-014) and never show this.
+ */
+function FinishGraduation({ token, onDone }: { token: Token; onDone: (l: NonNullable<Awaited<ReturnType<typeof waitForToken>>>) => void }) {
+  const { connected, connect, sendTransaction } = useWallet();
+  const { showToast } = useToast();
+  const [phase, setPhase] = useState<'idle' | 'signing' | 'confirming'>('idle');
+
+  async function send() {
+    if (!connected) {
+      connect();
+      return;
+    }
+    setPhase('signing');
+    try {
+      await sendTransaction({
+        to: friendlyAddress(Address.parse(token.id)),
+        amount: MIGRATE_VALUE.toString(),
+        payload: buildMigrateBody().toBoc().toString('base64'),
+      });
+    } catch (err) {
+      setPhase('idle');
+      showToast(err instanceof Error && /reject|cancel/i.test(err.message) ? 'Transaction cancelled' : 'Wallet did not send the transaction');
+      return;
+    }
+    setPhase('confirming');
+    const done = await waitForToken(token.id, (l) => l.token.migrated);
+    setPhase('idle');
+    if (done) {
+      showToast('Liquidity is in the STON.fi pool and the LP is burned');
+      onDone(done);
+    } else {
+      showToast('Not confirmed yet. Check your wallet history before trying again.');
+    }
+  }
+
+  return (
+    <div className="card" role="status" style={{ display: 'grid', gap: 8 }}>
+      <strong>Graduated. One step left: open the STON.fi pool</strong>
+      <span className="muted" style={{ fontSize: 13 }}>
+        Anyone can do this. The contract moves the raised TON and the remaining supply into a STON.fi pool and burns the
+        LP. You only pay the network fee ({Number(MIGRATE_VALUE) / 1e9} TON, unused part refunded).
+      </span>
+      <button type="button" className="btn-primary" onClick={send} disabled={phase !== 'idle'}>
+        {phase === 'signing' ? 'Confirm in your wallet…' : phase === 'confirming' ? 'Waiting for confirmation…' : connected ? 'Open the STON.fi pool' : 'Connect wallet'}
+      </button>
     </div>
   );
 }

@@ -179,20 +179,26 @@ slice $Builder$_fun_asSlice(builder $self) impure inline;
 ;; $LaunchpadJetton$_fun_payFees
 ((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), ()) $LaunchpadJetton$_fun_payFees((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, int $creatorFee, int $platformFee) impure inline_ref;
 
+;; $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut
+((int, slice, int, int, int)) $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut(int $queryId, slice $router, int $tonLiquidity, int $tokenLiquidity, int $minLpOut) inline;
+
 ;; $SendParameters$_constructor_to_value_mode_bounce_body_code_data
 ((int, cell, cell, cell, int, slice, int)) $SendParameters$_constructor_to_value_mode_bounce_body_code_data(slice $to, int $value, int $mode, int $bounce, cell $body, cell $code, cell $data) inline;
 
 ;; $JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload
 ((int, int, slice, slice, int, slice)) $JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload(int $queryId, int $amount, slice $sender, slice $responseDestination, int $forwardTonAmount, slice $forwardPayload) inline;
 
+;; $LaunchpadJetton$_fun_provideLpBody
+((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), cell) $LaunchpadJetton$_fun_provideLpBody((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $otherRouterWallet, int $lpFloor, int $deadline) impure inline_ref;
+
+;; $LaunchpadJetton$_fun_migrate
+((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), ()) $LaunchpadJetton$_fun_migrate((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, int $queryId) impure inline_ref;
+
 ;; $LaunchpadJetton$_fun_mint
 ((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), ()) $LaunchpadJetton$_fun_mint((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $to, int $amount, int $queryId, int $mode, int $value) impure inline_ref;
 
 ;; $LaunchpadJetton$_fun_executeBuy
 ((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), ()) $LaunchpadJetton$_fun_executeBuy((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $buyer, int $tonAmount, int $minTokensOut, int $queryId, slice $referrer) impure inline_ref;
-
-;; $LaunchpadJetton$_fun_provideLpBody
-((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), cell) $LaunchpadJetton$_fun_provideLpBody((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $otherRouterWallet, int $lpFloor, int $deadline) impure inline_ref;
 
 ;; $QuoteSell$_constructor_tonOut_fee_creatorFee_platformFee
 ((int, int, int, int)) $QuoteSell$_constructor_tonOut_fee_creatorFee_platformFee(int $tonOut, int $fee, int $creatorFee, int $platformFee) inline;
@@ -223,9 +229,6 @@ slice $Builder$_fun_asSlice(builder $self) impure inline;
 
 ;; $TokenLaunched$_constructor_queryId_creator_salt_initialBuyTon
 ((int, slice, int, int)) $TokenLaunched$_constructor_queryId_creator_salt_initialBuyTon(int $queryId, slice $creator, int $salt, int $initialBuyTon) inline;
-
-;; $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut
-((int, slice, int, int, int)) $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut(int $queryId, slice $router, int $tonLiquidity, int $tokenLiquidity, int $minLpOut) inline;
 
 ;; $TakeWalletAddress$_constructor_queryId_walletAddress_ownerAddress
 ((int, slice, cell)) $TakeWalletAddress$_constructor_queryId_walletAddress_ownerAddress(int $queryId, slice $walletAddress, cell $ownerAddress) inline;
@@ -1016,6 +1019,30 @@ int $global_minLpOut(int $tonAmount, int $tokenAmount) impure inline_ref {
     return (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees), ());
 }
 
+((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), cell) $LaunchpadJetton$_fun_provideLpBody((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $otherRouterWallet, int $lpFloor, int $deadline) impure inline_ref {
+    var (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)) = $self;
+    var $fresh$ret_14 = $Builder$_fun_endCell($Builder$_fun_storeRef($Builder$_fun_endCell($Builder$_fun_storeMaybeRef(null(), $Builder$_fun_storeCoins(store_uint($Builder$_fun_storeAddress($Builder$_fun_storeCoins($global_beginCell(), $lpFloor), __gen_slice_address_61ab4641fa30d9310391025086eec65d200d79268e1b7cd402565e01ba64be3c()), 1, 1), 0))), store_uint($Builder$_fun_storeAddress($Builder$_fun_storeAddress($Builder$_fun_storeAddress(store_uint($global_beginCell(), 935368415, 32), $otherRouterWallet), $self'liquidityManager), $self'treasury), $deadline, 64)));
+    return (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees), $fresh$ret_14);
+}
+
+((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), ()) $LaunchpadJetton$_fun_migrate((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, int $queryId) impure inline_ref {
+    var (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)) = $self;
+    int $tonLiquidity = ($self'realTonRaised - 650000000);
+    int $tokenLiquidity = $self'virtualTokens;
+    int $lpFloor = $global_minLpOut($tonLiquidity, $tokenLiquidity);
+    $self'migrated = true;
+    $self'realTonRaised = 0;
+    $self'virtualTokens = 0;
+    $self'totalSupply = ($self'totalSupply + $tokenLiquidity);
+    $global_emit($MigratedEvent$_store_cell($MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut($queryId, $self'dex'router, $tonLiquidity, $tokenLiquidity, $lpFloor), begin_cell()));
+    var ($init'code, $init'data) = $JettonWallet$_init_child($self'dex'router, $global_myAddress(), $self'dex'router);
+    slice $routerJettonWallet = $global_contractAddress(($init'code, $init'data));
+    int $deadline = ($global_now() + 86400);
+    $global_send($SendParameters$_constructor_to_value_mode_bounce_body_code_data($routerJettonWallet, 300000000, 1, true, $JettonTransferInternal$_store_cell($JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload($queryId, $tokenLiquidity, $global_myAddress(), $self'treasury, 235000000, $Builder$_fun_asSlice($Builder$_fun_storeRef(($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_provideLpBody($self'dex'ptonWallet, $lpFloor, $deadline), $Builder$_fun_storeBool(true, $global_beginCell())))), begin_cell()), $init'code, $init'data));
+    $global_send($SendParameters$_constructor_to_value_mode_bounce_body($self'dex'ptonWallet, (($tonLiquidity + 300000000) + 10000000), 1, true, $Builder$_fun_endCell($Builder$_fun_storeRef(($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_provideLpBody($routerJettonWallet, $lpFloor, $deadline), $Builder$_fun_storeBool(true, $Builder$_fun_storeAddress($Builder$_fun_storeCoins(store_uint(store_uint($global_beginCell(), 32736093, 32), $queryId, 64), $tonLiquidity), $self'liquidityManager))))));
+    return (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees), ());
+}
+
 ((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), ()) $LaunchpadJetton$_fun_mint((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $to, int $amount, int $queryId, int $mode, int $value) impure inline_ref {
     var (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)) = $self;
     var ($init'code, $init'data) = $JettonWallet$_init_child($to, $global_myAddress(), $self'dex'router);
@@ -1042,25 +1069,23 @@ int $global_minLpOut(int $tonAmount, int $tokenAmount) impure inline_ref {
     $self'totalPlatformFees = ($self'totalPlatformFees + $platformFee);
     $self'totalReferrerFees = ($self'totalReferrerFees + $referrerFee);
     $self'tradeCount = ($self'tradeCount + 1);
-    if (($self'realTonRaised >= 1500000000000)) {
+    int $graduatesNow = ($self'realTonRaised >= 1500000000000);
+    if ($graduatesNow) {
         $self'graduated = true;
         $global_emit($GraduatedEvent$_store_cell($GraduatedEvent$_constructor_queryId_realTonRaised($queryId, $self'realTonRaised), begin_cell()));
     }
-    $global_nativeReserve(($self'realTonRaised + 50000000), 0);
+    $global_nativeReserve((($graduatesNow ? 0 : $self'realTonRaised) + 50000000), 0);
     ($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_payFees($q'creatorFee, $platformFee);
     if (($referrerFee > 0)) {
         $global_send($SendParameters$_constructor_to_value_mode_bounce_body(__tact_not_null($referrer), $referrerFee, 1, false, __gen_cell_cell_7c07bce2f5d8487bf3b105090069ef8cde7fedd78b8dc79e396c09fe2c4129c3()));
         $global_emit($ReferralPaidEvent$_store_cell($ReferralPaidEvent$_constructor_queryId_referrer_trader_referrerFee($queryId, __tact_not_null($referrer), $buyer, $referrerFee), begin_cell()));
     }
     $global_emit($TradeEvent$_store_cell($TradeEvent$_constructor_queryId_trader_isBuy_tonAmount_tokenAmount_creatorFee_platformFee_realTonRaised($queryId, $buyer, true, $tonAmount, $q'tokensOut, $q'creatorFee, $platformFee, $self'realTonRaised), begin_cell()));
+    if ($graduatesNow) {
+        ($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_migrate($queryId);
+    }
     ($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_mint($buyer, $q'tokensOut, $queryId, 128, 0);
     return (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees), ());
-}
-
-((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), cell) $LaunchpadJetton$_fun_provideLpBody((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, slice $otherRouterWallet, int $lpFloor, int $deadline) impure inline_ref {
-    var (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)) = $self;
-    var $fresh$ret_14 = $Builder$_fun_endCell($Builder$_fun_storeRef($Builder$_fun_endCell($Builder$_fun_storeMaybeRef(null(), $Builder$_fun_storeCoins(store_uint($Builder$_fun_storeAddress($Builder$_fun_storeCoins($global_beginCell(), $lpFloor), __gen_slice_address_61ab4641fa30d9310391025086eec65d200d79268e1b7cd402565e01ba64be3c()), 1, 1), 0))), store_uint($Builder$_fun_storeAddress($Builder$_fun_storeAddress($Builder$_fun_storeAddress(store_uint($global_beginCell(), 935368415, 32), $otherRouterWallet), $self'liquidityManager), $self'treasury), $deadline, 64)));
-    return (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees), $fresh$ret_14);
 }
 
 ((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), (int, int, int, int)) $LaunchpadJetton$_fun_quoteSell((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self, int $tokenAmount) impure inline_ref {
@@ -1088,7 +1113,7 @@ int $global_minLpOut(int $tonAmount, int $tokenAmount) impure inline_ref {
 
 ((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int), (slice, slice, int, slice, slice, (slice, slice), int, int, int, int, int, int, int, int, int, int, int, int, int)) $LaunchpadJetton$_fun_get_curve_state((slice, slice, int, int, slice, slice, (slice, slice), cell, int, int, int, int, int, int, int, int, int, int) $self) impure inline_ref {
     var (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)) = $self;
-    var $fresh$ret_19 = $CurveState$_constructor_factory_creator_salt_treasury_liquidityManager_dex_initialized_virtualTon_virtualTokens_realTonRaised_totalSupply_graduated_migrated_graduationTarget_totalCreatorFees_totalPlatformFees_tradeCount_progressBps_totalReferrerFees($self'factory, $self'creator, $self'salt, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'initialized, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'totalSupply, $self'graduated, $self'migrated, 1500000000000, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $global_min(10000, (($self'realTonRaised * 10000) / 1500000000000)), $self'totalReferrerFees);
+    var $fresh$ret_19 = $CurveState$_constructor_factory_creator_salt_treasury_liquidityManager_dex_initialized_virtualTon_virtualTokens_realTonRaised_totalSupply_graduated_migrated_graduationTarget_totalCreatorFees_totalPlatformFees_tradeCount_progressBps_totalReferrerFees($self'factory, $self'creator, $self'salt, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'initialized, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'totalSupply, $self'graduated, $self'migrated, 1500000000000, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, ($self'graduated ? 10000 : $global_min(10000, (($self'realTonRaised * 10000) / 1500000000000))), $self'totalReferrerFees);
     return (($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees), $fresh$ret_19);
 }
 
@@ -1175,7 +1200,8 @@ _ %quote_sell(int $tokenAmount) method_id(88963) {
         if (op == 0x178d4519) {
             in_msg~skip_bits(32);
             var ($msg'queryId, $msg'amount) = in_msg~$JettonTransferInternal$_load_bounced();
-            if ($self'migrated) {
+            slice $routerJettonWallet = $global_contractAddress($JettonWallet$_init_child($self'dex'router, $global_myAddress(), $self'dex'router));
+            if (( ($self'migrated) ? (( equal_slices_bits(__tact_context_get_sender(), $routerJettonWallet) )) : (false) )) {
                 ($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_mint($self'liquidityManager, $msg'amount, $msg'queryId, 64, 0);
             }
             $LaunchpadJetton$_contract_store(($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees));
@@ -1294,20 +1320,8 @@ _ %quote_sell(int $tokenAmount) method_id(88963) {
         throw_unless(62610, $self'graduated);
         throw_unless(20955, (~ $self'migrated));
         throw_unless(30356, ($ctx'value >= 50000000));
-        int $tonLiquidity = ($self'realTonRaised - 650000000);
-        int $tokenLiquidity = $self'virtualTokens;
-        int $lpFloor = $global_minLpOut($tonLiquidity, $tokenLiquidity);
-        $self'migrated = true;
-        $self'realTonRaised = 0;
-        $self'virtualTokens = 0;
-        $self'totalSupply = ($self'totalSupply + $tokenLiquidity);
-        $global_emit($MigratedEvent$_store_cell($MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut($msg'queryId, $self'dex'router, $tonLiquidity, $tokenLiquidity, $lpFloor), begin_cell()));
-        slice $routerJettonWallet = $global_contractAddress($JettonWallet$_init_child($self'dex'router, $global_myAddress(), $self'dex'router));
-        int $deadline = ($global_now() + 86400);
         $global_nativeReserve(50000000, 0);
-        var ($init'code, $init'data) = $JettonWallet$_init_child($self'dex'router, $global_myAddress(), $self'dex'router);
-        $global_send($SendParameters$_constructor_to_value_mode_bounce_body_code_data($routerJettonWallet, 300000000, 1, true, $JettonTransferInternal$_store_cell($JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload($msg'queryId, $tokenLiquidity, $global_myAddress(), $self'treasury, 235000000, $Builder$_fun_asSlice($Builder$_fun_storeRef(($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_provideLpBody($self'dex'ptonWallet, $lpFloor, $deadline), $Builder$_fun_storeBool(true, $global_beginCell())))), begin_cell()), $init'code, $init'data));
-        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($self'dex'ptonWallet, (($tonLiquidity + 300000000) + 10000000), 1, true, $Builder$_fun_endCell($Builder$_fun_storeRef(($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_provideLpBody($routerJettonWallet, $lpFloor, $deadline), $Builder$_fun_storeBool(true, $Builder$_fun_storeAddress($Builder$_fun_storeCoins(store_uint(store_uint($global_beginCell(), 32736093, 32), $msg'queryId, 64), $tonLiquidity), $self'liquidityManager))))));
+        ($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees)~$LaunchpadJetton$_fun_migrate($msg'queryId);
         $global_send($SendParameters$_constructor_to_value_mode_bounce_body($ctx'sender, 0, 128, false, $JettonExcesses$_store_cell($JettonExcesses$_constructor_queryId($msg'queryId), begin_cell())));
         $LaunchpadJetton$_contract_store(($self'factory, $self'creator, $self'salt, $self'initialized, $self'treasury, $self'liquidityManager, ($self'dex'router, $self'dex'ptonWallet), $self'content, $self'totalSupply, $self'virtualTon, $self'virtualTokens, $self'realTonRaised, $self'graduated, $self'migrated, $self'totalCreatorFees, $self'totalPlatformFees, $self'tradeCount, $self'totalReferrerFees));
         return ();

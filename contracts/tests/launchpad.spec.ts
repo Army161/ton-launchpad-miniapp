@@ -782,14 +782,13 @@ describe('Launchpad', () => {
             if (await isActive(routerWallet)) expect(await guardOf(jetton, stonRouter.address)).toBe(DEX_CLOSED);
         }
 
-        /** Launches, lets bob hold some tokens, graduates and migrates at a fixed time. */
+        /** Launches, lets bob hold some tokens, then graduates (which migrates) at a fixed time. */
         async function migrated() {
             const { jetton } = await launch();
             await buy(jetton, bob, toNano('5'));
-            await raiseTo(jetton, GRADUATION_TARGET);
             const at = Math.floor(Date.now() / 1000);
             blockchain.now = at;
-            await jetton.send(mallory.getSender(), { value: MIGRATE_GAS }, { $$type: 'Migrate', queryId: 0n });
+            await raiseTo(jetton, GRADUATION_TARGET);
             const routerWallet = await jetton.getGetWalletAddress(stonRouter.address);
             return { jetton, at, routerWallet, seeded: await balanceOf(jetton, stonRouter.address) };
         }
@@ -817,10 +816,10 @@ describe('Launchpad', () => {
             expect(await tonBalance(aliceWallet.address)).toBeLessThanOrEqual(walletTon);
         });
 
-        it('graduating without migrating does not open it', async () => {
+        it('stays closed right up to the graduating buy', async () => {
             const { jetton } = await launch();
             await buy(jetton, bob, toNano('5'));
-            await raiseTo(jetton, GRADUATION_TARGET);
+            await raiseTo(jetton, GRADUATION_TARGET - toNano('1'));
             const routerWallet = await jetton.getGetWalletAddress(stonRouter.address);
             const res = await transfer(jetton, bob, stonRouter.address, 10n, inRef(swap));
             expect(res.transactions).toHaveTransaction({ to: routerWallet, success: false, exitCode: WE['DEX closed until graduation'] });
@@ -833,14 +832,16 @@ describe('Launchpad', () => {
             const routerWallet = await jetton.getGetWalletAddress(stonRouter.address);
             // The refused attempts leave the wallet account behind, still closed and empty.
             await transfer(jetton, bob, stonRouter.address, 10n, inRef(provideLp));
-            await raiseTo(jetton, GRADUATION_TARGET);
+            await raiseTo(jetton, GRADUATION_TARGET - toNano('10'));
             await transfer(jetton, bob, stonRouter.address, 10n, inRef(provideLp));
             await expectClosedAndEmpty(jetton);
 
             const at = Math.floor(Date.now() / 1000);
             blockchain.now = at;
-            const tokenLiquidity = (await curve(jetton)).virtualTokens;
-            const res = await jetton.send(mallory.getSender(), { value: MIGRATE_GAS }, { $$type: 'Migrate', queryId: 0n });
+            const pre = await curve(jetton);
+            const gross = tonForNetAmount(GRADUATION_TARGET - pre.realTonRaised);
+            const tokenLiquidity = pre.virtualTokens - (await jetton.getQuoteBuy(gross)).tokensOut;
+            const res = await buy(jetton, alice, gross);
             expect(res.transactions).toHaveTransaction({ from: jetton.address, to: routerWallet, success: true });
             expect(res.transactions).toHaveTransaction({ from: routerWallet, to: stonRouter.address, op: OP.transferNotification });
             expect(await balanceOf(jetton, stonRouter.address)).toBe(tokenLiquidity);
@@ -989,10 +990,13 @@ describe('Launchpad', () => {
             const res = await raiseTo(jetton, GRADUATION_TARGET);
             expect(res.transactions).toHaveTransaction({ to: jetton.address, success: true });
             const s = await curve(jetton);
-            expect(s.realTonRaised).toBe(GRADUATION_TARGET);
             expect(s.graduated).toBe(true);
+            // The same buy moved the reserve to STON.fi: nothing is left to migrate by hand.
+            expect(s.migrated).toBe(true);
+            expect(s.realTonRaised).toBe(0n);
+            expect(s.totalSupply).toBe(TOTAL_SUPPLY_NANO);
             expect(s.progressBps).toBe(10000n);
-            await expectSolvent(jetton);
+            expect(await tonBalance(jetton.address)).toBeLessThanOrEqual(MINTER_MIN_STORAGE + toNano('0.01'));
 
             const late = await buy(jetton, alice, toNano('1'));
             expect(late.transactions).toHaveTransaction({ to: jetton.address, success: false, exitCode: JE['Curve graduated'] });
@@ -1005,12 +1009,17 @@ describe('Launchpad', () => {
 
         it('graduates when a buy overshoots the target', async () => {
             const { jetton } = await launch();
-            await buy(jetton, alice, toNano('2000'));
+            const res = await buy(jetton, alice, toNano('2000'));
             const s = await curve(jetton);
             expect(s.graduated).toBe(true);
-            expect(s.realTonRaised).toBeGreaterThan(GRADUATION_TARGET);
-            expect(s.totalSupply).toBeLessThan(TOTAL_SUPPLY_NANO);
-            await expectSolvent(jetton);
+            expect(s.migrated).toBe(true);
+            // All of the overshoot goes into the pool with the rest of the reserve.
+            const net = toNano('2000') - feeSplit(toNano('2000')).fee;
+            const tonLeg = findTransaction(res.transactions, { from: jetton.address, to: ptonWallet.address, success: true });
+            expect(tonLeg).toBeDefined();
+            const m = tonLeg!.inMessage!;
+            expect(m.info.type === 'internal' && m.info.value.coins).toBe(net - DEX_MIGRATION_COST + DEX_TON_SIDE_FWD + DEX_PTON_GAS);
+            expect(s.totalSupply).toBe(TOTAL_SUPPLY_NANO);
         });
 
         /** Parses a STON.fi v2 provide_lp body (layout of @ston-fi/sdk RouterV2_1). */
@@ -1030,19 +1039,26 @@ describe('Launchpad', () => {
             return { op, otherRouterWallet, refund, excesses, deadline, minLp, receiver, bothPositive, customFwd, custom };
         }
 
+        /** Raises the curve close to the target, then mallory's buy (queryId 9) graduates it. */
         async function graduateAndMigrate() {
             const { jetton } = await launch();
-            await raiseTo(jetton, GRADUATION_TARGET);
-            const before = await curve(jetton);
+            await raiseTo(jetton, GRADUATION_TARGET - toNano('10'));
+            const pre = await curve(jetton);
+            const gross = tonForNetAmount(GRADUATION_TARGET - pre.realTonRaised);
+            const q = await jetton.getQuoteBuy(gross);
+            // The curve as the migration sees it: target reached, mallory's tokens already out.
+            const before = { realTonRaised: GRADUATION_TARGET, virtualTokens: pre.virtualTokens - q.tokensOut };
             const lmBefore = await tonBalance(liquidityManager.address);
+            const malloryBefore = await tonBalance(mallory.address);
             const migratedAt = Math.floor(Date.now() / 1000);
             blockchain.now = migratedAt;
-            const res = await jetton.send(mallory.getSender(), { value: MIGRATE_GAS }, { $$type: 'Migrate', queryId: 9n });
-            return { jetton, before, lmBefore, res, migratedAt };
+            const res = await jetton.send(mallory.getSender(), { value: gross + BUY_GAS },
+                { $$type: 'Buy', queryId: 9n, tonAmount: gross, minTokensOut: q.tokensOut, referrer: null });
+            return { jetton, before, lmBefore, res, migratedAt, gross, tokensOut: q.tokensOut, malloryBefore };
         }
 
         it('seeds STON.fi straight from the curve, exactly once, with nobody holding the liquidity', async () => {
-            const { jetton, before, lmBefore, res, migratedAt } = await graduateAndMigrate();
+            const { jetton, before, lmBefore, res, migratedAt, tokensOut } = await graduateAndMigrate();
             const tonLiquidity = before.realTonRaised - DEX_MIGRATION_COST;
             const tokenLiquidity = before.virtualTokens;
             const lpFloor = expectedMinLpOut(tonLiquidity, tokenLiquidity);
@@ -1105,8 +1121,10 @@ describe('Launchpad', () => {
             expect(after.totalSupply).toBe(TOTAL_SUPPLY_NANO);
             expect((await jetton.getGetJettonData()).mintable).toBe(false);
             expect(await tonBalance(jetton.address)).toBeLessThanOrEqual(MINTER_MIN_STORAGE + toNano('0.01'));
-            // The caller gets back its gas plus the unused part of the DEX budget.
-            expect(res.transactions).toHaveTransaction({ from: jetton.address, to: mallory.address, value: (v) => v! > 0n && v! < toNano('0.1') });
+            // The graduating buyer gets exactly the quoted tokens, and the change comes back to them.
+            expect(await balanceOf(jetton, mallory.address)).toBe(tokensOut);
+            expect(res.transactions).toHaveTransaction({ to: mallory.address, op: OP.excesses });
+            // The fallback Migrate message has nothing left to do.
 
             const again = await jetton.send(mallory.getSender(), { value: MIGRATE_GAS }, { $$type: 'Migrate', queryId: 0n });
             expect(again.transactions).toHaveTransaction({ to: jetton.address, success: false, exitCode: JE['Already migrated'] });
@@ -1124,12 +1142,31 @@ describe('Launchpad', () => {
             expect(lp.minLp).toBeGreaterThan(0n);
         });
 
-        it('a migration with too little gas changes nothing', async () => {
+        it('the graduating buy needs no extra TON: the usual buy gas covers the migration', async () => {
+            const { res, gross, malloryBefore } = await graduateAndMigrate();
+            for (const tx of res.transactions) {
+                if (tx.description.type === 'generic' && tx.description.aborted) {
+                    throw new Error('a transaction in the graduating buy aborted');
+                }
+            }
+            const cost = malloryBefore - (await tonBalance(mallory.address)) - gross;
+            expect(cost).toBeLessThan(BUY_GAS);
+            console.log(`gas: graduating buy net of the trade (incl. migration, negative = DEX budget change returned) ≈ ${Number(cost) / 1e9} TON`);
+        });
+
+        it('a graduating buy that fails its slippage check changes nothing', async () => {
             const { jetton } = await launch();
-            await raiseTo(jetton, GRADUATION_TARGET);
-            const res = await jetton.send(mallory.getSender(), { value: MIGRATE_GAS - 1n }, { $$type: 'Migrate', queryId: 0n });
-            expect(res.transactions).toHaveTransaction({ to: jetton.address, success: false, exitCode: JE['Insufficient TON attached'] });
-            expect((await curve(jetton)).migrated).toBe(false);
+            await raiseTo(jetton, GRADUATION_TARGET - toNano('10'));
+            const pre = await curve(jetton);
+            const gross = tonForNetAmount(GRADUATION_TARGET - pre.realTonRaised);
+            const q = await jetton.getQuoteBuy(gross);
+            const res = await buy(jetton, mallory, gross, q.tokensOut + 1n);
+            expect(res.transactions).toHaveTransaction({ to: jetton.address, success: false, exitCode: JE['Slippage exceeded'] });
+            const after = await curve(jetton);
+            expect(after.graduated).toBe(false);
+            expect(after.migrated).toBe(false);
+            expect(after.realTonRaised).toBe(pre.realTonRaised);
+            expect(res.transactions).not.toHaveTransaction({ from: jetton.address, to: ptonWallet.address });
         });
 
         it('if the DEX legs bounce, the liquidity falls back to the liquidity manager', async () => {
@@ -1145,12 +1182,11 @@ describe('Launchpad', () => {
             await badFactory.send(creator.getSender(), { value: LAUNCH_FEE + CREATE_GAS },
                 { $$type: 'CreateToken', queryId: 0n, salt: 5n, content: CONTENT, initialBuyTon: 0n });
             const jetton = blockchain.openContract(await LaunchpadJetton.fromInit(badFactory.address, creator.address, 5n));
-            await raiseTo(jetton, GRADUATION_TARGET);
-            const before = await curve(jetton);
             const lmBefore = await tonBalance(liquidityManager.address);
-            await jetton.send(mallory.getSender(), { value: MIGRATE_GAS }, { $$type: 'Migrate', queryId: 0n });
+            await raiseTo(jetton, GRADUATION_TARGET);
+            expect((await curve(jetton)).migrated).toBe(true);
             // The pTON leg goes to an empty account and bounces; the curve forwards the TON.
-            expect(await tonBalance(liquidityManager.address) - lmBefore).toBeGreaterThan(before.realTonRaised - DEX_MIGRATION_COST - toNano('0.1'));
+            expect(await tonBalance(liquidityManager.address) - lmBefore).toBeGreaterThan(GRADUATION_TARGET - DEX_MIGRATION_COST - toNano('0.1'));
             expect(await tonBalance(jetton.address)).toBeLessThanOrEqual(MINTER_MIN_STORAGE + toNano('0.01'));
         });
 

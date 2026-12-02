@@ -9,7 +9,7 @@
  * Needs DEPLOY_MNEMONIC (a testnet wallet with ~3 TON), PLATFORM_TREASURY_ADDRESS,
  * STON_ROUTER_ADDRESS (testnet v2 router) and STON_PTON_MASTER_ADDRESS (testnet
  * pTON v2 master; STON.fi has no testnet API). --env-file <file> loads them. Steps: deploy rehearsal factory, launch a token,
- * buy past the target, send Migrate, then check the STON.fi pool exists and its
+ * buy past the target (that buy migrates by itself), then check the STON.fi pool exists and its
  * LP sits with the zero address.
  */
 import { Address, beginCell, toNano } from '@ton/core';
@@ -35,7 +35,7 @@ async function main() {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { LaunchpadFactory, storeCreateToken } = require(path.join(OUT, 'Launchpad_LaunchpadFactory')) as FactoryModule;
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { LaunchpadJetton, storeBuy, storeMigrate } = require(path.join(OUT, 'Launchpad_LaunchpadJetton')) as JettonModule;
+    const { LaunchpadJetton, storeBuy } = require(path.join(OUT, 'Launchpad_LaunchpadJetton')) as JettonModule;
 
     const network = 'testnet' as const;
     const wallet = await openWallet(network, 'DEPLOY_MNEMONIC');
@@ -79,15 +79,14 @@ async function main() {
     }], async () => (await jetton.getGetCurveState()).initialized);
 
     const gross = (graduationTarget * 10000n) / 9800n + toNano('0.01');
-    await step(`3. Buying ${Number(gross) / 1e9} TON to graduate`, [{
+    // ADR-014: the graduating buy migrates in the same transaction; no Migrate step.
+    await step(`3. Buying ${Number(gross) / 1e9} TON to graduate (migrates in the same transaction)`, [{
         to: jetton.address, value: gross + toNano('0.1'),
         body: beginCell().store(storeBuy({ $$type: 'Buy', queryId: 0n, tonAmount: gross, minTokensOut: 0n, referrer: null })).endCell(),
-    }], async () => (await jetton.getGetCurveState()).graduated);
-
-    await step('4. Sending Migrate', [{
-        to: jetton.address, value: toNano('0.1'),
-        body: beginCell().store(storeMigrate({ $$type: 'Migrate', queryId: 0n })).endCell(),
-    }], async () => (await jetton.getGetCurveState()).migrated);
+    }], async () => {
+        const s = await jetton.getGetCurveState();
+        return s.graduated && s.migrated;
+    });
 
     console.log('5. Checking the STON.fi pool');
     const routerJettonWallet = await jetton.getGetWalletAddress(router);

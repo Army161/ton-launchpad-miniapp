@@ -57,11 +57,13 @@ PROGRAM{
   DECLPROC $QuoteBuy$_constructor_tokensOut_fee_creatorFee_platformFee
   DECLPROC $LaunchpadJetton$_fun_quoteBuy
   DECLPROC $LaunchpadJetton$_fun_payFees
+  DECLPROC $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut
   DECLPROC $SendParameters$_constructor_to_value_mode_bounce_body_code_data
   DECLPROC $JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload
+  DECLPROC $LaunchpadJetton$_fun_provideLpBody
+  DECLPROC $LaunchpadJetton$_fun_migrate
   DECLPROC $LaunchpadJetton$_fun_mint
   DECLPROC $LaunchpadJetton$_fun_executeBuy
-  DECLPROC $LaunchpadJetton$_fun_provideLpBody
   DECLPROC $QuoteSell$_constructor_tonOut_fee_creatorFee_platformFee
   DECLPROC $LaunchpadJetton$_fun_quoteSell
   DECLPROC $JettonData$_constructor_totalSupply_mintable_adminAddress_content_walletCode
@@ -72,7 +74,6 @@ PROGRAM{
   DECLPROC $LaunchpadJetton$_fun_quote_buy
   DECLPROC $LaunchpadJetton$_fun_quote_sell
   DECLPROC $TokenLaunched$_constructor_queryId_creator_salt_initialBuyTon
-  DECLPROC $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut
   DECLPROC $TakeWalletAddress$_constructor_queryId_walletAddress_ownerAddress
   106029 DECLMETHOD %get_jetton_data
   103289 DECLMETHOD %get_wallet_address
@@ -739,11 +740,321 @@ PROGRAM{
       DROP
     }>
   }>
+  $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut PROCINLINE:<{
+  }>
   $SendParameters$_constructor_to_value_mode_bounce_body_code_data PROCINLINE:<{
     s4 s6 XCHG
     3 3 BLKSWAP
   }>
   $JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload PROCINLINE:<{
+  }>
+  $LaunchpadJetton$_fun_provideLpBody PROCREF:<{
+    PUSHNULL
+        NEWC
+    s0 s3 XCHG2
+        STVARUINT16
+        B{b5ee9c72410101010024000043800000000000000000000000000000000000000000000000000000000000000000104aec829d} B>boc <s PUSHSLICE
+        STSLICER
+    1 PUSHINT
+    SWAP
+    1 STU
+    0 PUSHINT
+        STVARUINT16
+    s1 s2 XCHG
+        STOPTREF
+        ENDC
+        NEWC
+    935368415 PUSHINT
+    SWAP
+    32 STU
+    s0 s3 XCHG2
+        STSLICER
+    16 s() PUSH
+        STSLICER
+    17 s() PUSH
+        STSLICER
+    64 STU
+        STREF
+        ENDC
+  }>
+  $LaunchpadJetton$_fun_migrate PROCREF:<{
+    s5 POP
+    s0 s6 XCHG
+    650000000 PUSHINT
+    SUB
+    s0 s7 PUSH2
+    $global_minLpOut INLINECALLDICT
+    TRUE
+    0 PUSHINT
+    s0 s12 s10 PUXCPU
+    ADD
+    s8 PUSH
+    17 s() PUSH
+    s6 s13 s5 PUSH3
+    $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut INLINECALLDICT
+    NEWC
+    $MigratedEvent$_store_cell INLINECALLDICT
+    $global_emit INLINECALLDICT
+        MYADDR
+    17 s() PUSH
+    SWAP
+    18 s() PUSH
+    $JettonWallet$_init_child INLINECALLDICT
+    2DUP
+    $global_contractAddress INLINECALLDICT
+        NOW
+    86400 PUSHINT
+    ADD
+    300000000 PUSHINT
+    1 PUSHINT
+    TRUE
+        MYADDR
+    26 s() PUSH
+    17 s() 31 s() XCHG
+    16 s() 30 s() XCHG
+    s15 29 s() XCHG
+    s14 28 s() XCHG
+    s13 27 s() XCHG
+    s12 26 s() XCHG
+    s11 25 s() XCHG
+    235000000 PUSHINT
+    25 s() PUSH
+    s0 s12 XCHG
+    s11 25 s() XCHG
+    s10 25 s() XCHG
+    s9 23 s() XCHG
+    s8 24 s() XCHG
+    s0 s7 XCHG
+    s6 20 s() XCHG
+    s5 27 s() XCHG
+    s4 32 s() XCHG
+    s3 31 s() XCHG
+    s2 30 s() XCHG
+    s1 21 s() XCHG
+    s0 26 s() XCHG
+    28 s() PUSH
+    27 s() PUSH
+    $LaunchpadJetton$_fun_provideLpBody INLINECALLDICT
+    TRUE
+        NEWC
+        1 STI
+        STREF
+    $Builder$_fun_asSlice INLINECALLDICT
+    33 s() PUSH
+    s0 s5 XCHG
+    s4 23 s() XCHG
+    s3 32 s() XCHG
+    s2 31 s() XCHG
+    s0 22 s() XCHG
+    SWAP
+    $JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload INLINECALLDICT
+    NEWC
+    $JettonTransferInternal$_store_cell INLINECALLDICT
+    20 s() PUSH
+    s0 s6 XCHG
+    s5 17 s() XCHG
+    s4 24 s() XCHG
+    s3 29 s() XCHG
+    s1 s2 XCHG
+    s1 22 s() XCHG
+    s0 20 s() XCHG
+    $SendParameters$_constructor_to_value_mode_bounce_body_code_data INLINECALLDICT
+        NEWC
+        b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+        1 STI               // store `bounce`
+        b{000} STSLICECONST // store bounced = false and src = addr_none
+        STSLICE             // store `to`
+        SWAP
+        STGRAMS             // store `value`
+        105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+        STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+        // → Stack state
+        // s0: Builder
+        // s1: `data`
+        // s2: `code`
+        // s3: `body`
+        // s4: `mode`
+        // Group 2: Placing the Builder after code and data, then checking those for nullability
+        s2 XCHG0
+        DUP2
+        ISNULL
+        SWAP
+        ISNULL
+        AND
+        // → Stack state
+        // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+        // s1: `code`
+        // s2: `data`
+        // s3: Builder
+        // s4: `body`
+        // s5: `mode`
+        // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+        <{
+            DROP2 // drop `data` and `code`, since either of those is null
+            b{0} STSLICECONST
+        }> PUSHCONT
+        // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+        <{
+            // _ split_depth:(Maybe (## 5))
+            //   special:(Maybe TickTock)
+            //   code:(Maybe ^Cell)
+            //   data:(Maybe ^Cell)
+            //   library:(Maybe ^Cell)
+            // = StateInit;
+            ROT                // place message Builder on top
+            b{10} STSLICECONST // store Maybe = true, Either = false
+            // Start composing inlined StateInit
+            b{00} STSLICECONST // store split_depth and special first
+            STDICT             // store code
+            STDICT             // store data
+            b{0} STSLICECONST  // store library
+        }> PUSHCONT
+        // Group 3: IFELSE that does the branching shown above
+        IFELSE
+        // → Stack state
+        // s0: Builder
+        // s1: null or StateInit
+        // s2: `body`
+        // s3: `mode`
+        // Group 4: Finalizing the message
+        STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+        ENDC
+        // → Stack state
+        // s0: Cell
+        // s1: `mode`
+        // Group 5: Sending the message, with `mode` on top
+        SWAP
+        SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+    s2 PUSH
+    20 s() PUSH
+    300000000 PUSHINT
+    ADD
+    10000000 PUSHINT
+    ADD
+    s11 19 s() XCHG
+    s10 18 s() XCHG
+    s9 17 s() XCHG
+    s8 16 s() XCHG
+    s7 s15 XCHG
+    s6 s14 XCHG
+    s5 s13 XCHG
+    s4 s12 XCHG
+    s3 s11 XCHG
+    s2 s10 XCHG
+    s7 s9 XCHG
+    s4 s8 XCHG
+    s3 s7 XCHG
+    s6 24 s() XCHG
+    s3 s5 XCHG
+    s3 s4 XCHG
+    s3 24 s() XCHG
+    s2 23 s() XCHG
+    s1 22 s() XCHG
+    s0 24 s() XCHG
+    1 PUSHINT
+    s0 21 s() XCHG
+    TRUE
+    s0 25 s() XCHG
+    $LaunchpadJetton$_fun_provideLpBody INLINECALLDICT
+    TRUE
+        NEWC
+    32736093 PUSHINT
+    SWAP
+    32 STU
+    s1 27 s() XCHG
+    64 STU
+    SWAP
+    s0 22 s() XCHG
+        STVARUINT16
+    s14 PUSH
+        STSLICER
+    s1 25 s() XCHG
+        1 STI
+    s1 20 s() XCHG
+        STREF
+        ENDC
+    s4 20 s() XCHG
+    s3 22 s() XCHG
+    s2 18 s() XCHG
+    s1 21 s() XCHG
+    $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
+        NEWC
+        b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+        1 STI               // store `bounce`
+        b{000} STSLICECONST // store bounced = false and src = addr_none
+        STSLICE             // store `to`
+        SWAP
+        STGRAMS             // store `value`
+        105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+        STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+        // → Stack state
+        // s0: Builder
+        // s1: `data`
+        // s2: `code`
+        // s3: `body`
+        // s4: `mode`
+        // Group 2: Placing the Builder after code and data, then checking those for nullability
+        s2 XCHG0
+        DUP2
+        ISNULL
+        SWAP
+        ISNULL
+        AND
+        // → Stack state
+        // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+        // s1: `code`
+        // s2: `data`
+        // s3: Builder
+        // s4: `body`
+        // s5: `mode`
+        // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+        <{
+            DROP2 // drop `data` and `code`, since either of those is null
+            b{0} STSLICECONST
+        }> PUSHCONT
+        // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+        <{
+            // _ split_depth:(Maybe (## 5))
+            //   special:(Maybe TickTock)
+            //   code:(Maybe ^Cell)
+            //   data:(Maybe ^Cell)
+            //   library:(Maybe ^Cell)
+            // = StateInit;
+            ROT                // place message Builder on top
+            b{10} STSLICECONST // store Maybe = true, Either = false
+            // Start composing inlined StateInit
+            b{00} STSLICECONST // store split_depth and special first
+            STDICT             // store code
+            STDICT             // store data
+            b{0} STSLICECONST  // store library
+        }> PUSHCONT
+        // Group 3: IFELSE that does the branching shown above
+        IFELSE
+        // → Stack state
+        // s0: Builder
+        // s1: null or StateInit
+        // s2: `body`
+        // s3: `mode`
+        // Group 4: Finalizing the message
+        STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+        ENDC
+        // → Stack state
+        // s0: Cell
+        // s1: `mode`
+        // Group 5: Sending the message, with `mode` on top
+        SWAP
+        SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+    s12 18 s() XCHG
+    s11 17 s() XCHG
+    s10 16 s() XCHG
+    s9 s15 XCHG
+    s8 s14 XCHG
+    s7 s13 XCHG
+    s6 s12 XCHG
+    6 6 BLKSWAP
+    s1 s3 XCHG
+    s1 s5 XCHG
+    s4 s4 s0 XCHG3
   }>
   $LaunchpadJetton$_fun_mint PROCREF:<{
         MYADDR
@@ -913,53 +1224,58 @@ PROGRAM{
     s12 PUSH
     1500000000000 PUSHINT
     GEQ
+    DUP
     IF:<{
-      s8 POP
+      s9 POP
       TRUE
-      24 s() PUSH
-      s13 PUSH
+      25 s() PUSH
+      s14 PUSH
       $GraduatedEvent$_constructor_queryId_realTonRaised INLINECALLDICT
       NEWC
       $GraduatedEvent$_store_cell INLINECALLDICT
       $global_emit INLINECALLDICT
-      s0 s8 XCHG
+      s0 s9 XCHG
     }>
-    s12 PUSH
+    DUP
+    IF:<{
+      0 PUSHINT
+    }>ELSE<{
+      s13 PUSH
+    }>
     50000000 PUSHINT
     ADD
     0 PUSHINT
         RAWRESERVE
-    18 s() 21 s() XCHG
-    17 s() 20 s() XCHG
-    16 s() 19 s() XCHG
-    s15 21 s() XCHG
-    s14 20 s() XCHG
-    s13 19 s() XCHG
-    s12 21 s() XCHG
-    s11 20 s() XCHG
-    s10 19 s() XCHG
-    s6 s9 XCHG
+    18 s() 22 s() XCHG
+    17 s() 21 s() XCHG
+    16 s() 20 s() XCHG
+    s15 19 s() XCHG
+    s14 22 s() XCHG
+    s13 21 s() XCHG
+    s12 20 s() XCHG
+    s11 19 s() XCHG
+    s10 22 s() XCHG
+    s7 s9 XCHG
     s8 19 s() XCHG
     s7 20 s() XCHG
     s6 21 s() XCHG
-    s5 19 s() XCHG
-    s4 20 s() XCHG
-    s3 19 s() XCHG
+    s5 20 s() XCHG
+    s4 19 s() XCHG
+    s3 21 s() XCHG
     s2 19 s() XCHG
-    SWAP
     s0 20 s() XCHG
-    21 s() PUSH
-    21 s() PUSH
+    22 s() PUSH
+    20 s() PUSH
     $LaunchpadJetton$_fun_payFees INLINECALLDICT
-    25 s() PUSH
+    26 s() PUSH
     0 GTINT
     IF:<{
-      23 s() PUSH
+      24 s() PUSH
       __tact_not_null INLINECALLDICT
       1 PUSHINT
       FALSE
           B{b5ee9c7241010101001200002000000000526566657272616c206665656befcb15} B>boc PUSHREF
-      29 s() PUSH
+      30 s() PUSH
       3 -ROLL
       $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
           NEWC
@@ -1028,82 +1344,88 @@ PROGRAM{
           // Group 5: Sending the message, with `mode` on top
           SWAP
           SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
-      s0 23 s() XCHG
+      s0 24 s() XCHG
       __tact_not_null INLINECALLDICT
-      24 s() PUSH
+      25 s() PUSH
       s0 s2 XCHG
-      23 s() PUSH
+      24 s() PUSH
       SWAP
-      s0 27 s() XCHG
+      s0 28 s() XCHG
       $ReferralPaidEvent$_constructor_queryId_referrer_trader_referrerFee INLINECALLDICT
       NEWC
       $ReferralPaidEvent$_store_cell INLINECALLDICT
       $global_emit INLINECALLDICT
     }>ELSE<{
-      23 s() POP
       24 s() POP
+      25 s() POP
     }>
     TRUE
-    23 s() PUSH
+    24 s() PUSH
     s0 s4 XCHG
-    22 s() PUSH
+    23 s() PUSH
     s3 s1 s4 XCHG3
-    s2 27 s() XCHG
-    20 s() PUSH
+    s2 28 s() XCHG
+    22 s() PUSH
     s0 s2 XCHG
-    s1 23 s() XCHG
-    s0 22 s() XCHG
+    s1 24 s() XCHG
+    s0 21 s() XCHG
     s8 PUSH
     $TradeEvent$_constructor_queryId_trader_isBuy_tonAmount_tokenAmount_creatorFee_platformFee_realTonRaised INLINECALLDICT
     NEWC
     $TradeEvent$_store_cell INLINECALLDICT
     $global_emit INLINECALLDICT
-    s13 21 s() XCHG
-    s12 20 s() XCHG
-    s11 19 s() XCHG
-    s10 18 s() XCHG
-    s9 17 s() XCHG
-    s8 16 s() XCHG
-    s7 s15 XCHG
-    s6 s14 XCHG
-    s5 s13 XCHG
-    s4 s12 XCHG
-    s3 s11 XCHG
-    s10 s1 s8 XCHG3
-    s3 s9 s6 XCHG3
-    ROT
+    s0 s15 XCHG
+    IF:<{
+      s12 18 s() XCHG
+      s11 17 s() XCHG
+      s10 16 s() XCHG
+      s9 s15 XCHG
+      s8 s14 XCHG
+      s7 s13 XCHG
+      s6 s12 XCHG
+      6 6 BLKSWAP
+      s5 s4 s0 XCHG3
+      s1 s3 XCHG
+      s2 21 s() XCHG
+      s1 20 s() XCHG
+      19 s() PUSH
+      $LaunchpadJetton$_fun_migrate INLINECALLDICT
+      s2 21 s() XCHG
+      s1 20 s() XCHG
+      s0 18 s() XCHG
+      s2 17 s() XCHG
+      s3 16 s() XCHG
+      s1 s15 XCHG
+      s5 s14 XCHG
+      s4 s13 XCHG
+      s11 s1 s12 XCHG3
+      s3 s10 XCHG
+      s1 s9 XCHG
+      s5 s8 XCHG
+      s4 s7 XCHG
+      s5 s3 s6 XCHG3
+      s1 s4 XCHG
+    }>
+    s12 21 s() XCHG
+    s11 20 s() XCHG
+    s10 19 s() XCHG
+    s9 18 s() XCHG
+    s8 17 s() XCHG
+    s7 16 s() XCHG
+    s6 s15 XCHG
+    s5 s14 XCHG
+    s4 s13 XCHG
+    s3 s12 XCHG
+    s11 s10 s9 XCHG3
+    s5 s8 XCHG
+    s4 s7 XCHG
+    s4 s6 XCHG
+    s3 s5 XCHG
+    s4 s1 s3 XCHG3
+    -ROT
     7 PUSHPOW2
     0 PUSHINT
     $LaunchpadJetton$_fun_mint INLINECALLDICT
-  }>
-  $LaunchpadJetton$_fun_provideLpBody PROCREF:<{
-    PUSHNULL
-        NEWC
-    s0 s3 XCHG2
-        STVARUINT16
-        B{b5ee9c72410101010024000043800000000000000000000000000000000000000000000000000000000000000000104aec829d} B>boc <s PUSHSLICE
-        STSLICER
-    1 PUSHINT
-    SWAP
-    1 STU
-    0 PUSHINT
-        STVARUINT16
-    s1 s2 XCHG
-        STOPTREF
-        ENDC
-        NEWC
-    935368415 PUSHINT
-    SWAP
-    32 STU
-    s0 s3 XCHG2
-        STSLICER
-    16 s() PUSH
-        STSLICER
-    17 s() PUSH
-        STSLICER
-    64 STU
-        STREF
-        ENDC
   }>
   $QuoteSell$_constructor_tonOut_fee_creatorFee_platformFee PROCINLINE:<{
   }>
@@ -1151,12 +1473,17 @@ PROGRAM{
   }>
   $LaunchpadJetton$_fun_get_curve_state PROCREF:<{
     1500000000000 PUSHINT
-    10000 PUSHINT
-    s8 s0 PUSH2
-    MUL
-    s2 PUSH
-    DIV
-        MIN
+    s6 PUSH
+    IF:<{
+      10000 PUSHINT
+    }>ELSE<{
+      10000 PUSHINT
+      s8 s0 PUSH2
+      MUL
+      s2 PUSH
+      DIV
+          MIN
+    }>
     20 s() PUSH
     s0 s2 XCHG
     20 s() PUSH
@@ -1201,8 +1528,6 @@ PROGRAM{
     $LaunchpadJetton$_fun_quoteSell INLINECALLDICT
   }>
   $TokenLaunched$_constructor_queryId_creator_salt_initialBuyTon PROCINLINE:<{
-  }>
-  $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut PROCINLINE:<{
   }>
   $TakeWalletAddress$_constructor_queryId_walletAddress_ownerAddress PROCINLINE:<{
   }>
@@ -1315,7 +1640,19 @@ PROGRAM{
         SDSKIPFIRST
         $JettonTransferInternal$_load_bounced INLINECALLDICT
         s2 POP
-        s4 PUSH
+            MYADDR
+        s13 s(-1) s0 PUXCPU
+        $JettonWallet$_init_child INLINECALLDICT
+        $global_contractAddress INLINECALLDICT
+        s5 PUSH
+        IF:<{
+          __tact_context_get_sender INLINECALLDICT
+          SWAP
+          SDEQ
+        }>ELSE<{
+          DROP
+          FALSE
+        }>
         IF:<{
           18 s() 20 s() XCHG
           17 s() 19 s() XCHG
@@ -2158,296 +2495,32 @@ PROGRAM{
       s7 PUSH
       THROWANYIFNOT
       20955 PUSHINT
-      s0 s6 XCHG
+      s6 PUSH
       NOT
-      s1 s6 XCHG
       THROWANYIFNOT
       30356 PUSHINT
-      SWAP
+      s0 s2 XCHG
       50000000 PUSHINT
       GEQ
-      THROWANYIFNOT
-      s0 s5 XCHG
-      650000000 PUSHINT
-      SUB
-      s0 s6 PUSH2
-      $global_minLpOut INLINECALLDICT
-      TRUE
-      0 PUSHINT
-      s0 s11 s9 PUXCPU
-      ADD
-      s9 s15 s4 PUSH3
-      s13 s6 PUSH2
-      $MigratedEvent$_constructor_queryId_router_tonLiquidity_tokenLiquidity_minLpOut INLINECALLDICT
-      NEWC
-      $MigratedEvent$_store_cell INLINECALLDICT
-      $global_emit INLINECALLDICT
-          MYADDR
-      16 s() PUSH
-      SWAP
-      17 s() PUSH
-      $JettonWallet$_init_child INLINECALLDICT
-      $global_contractAddress INLINECALLDICT
-          NOW
-      86400 PUSHINT
-      ADD
-      50000000 PUSHINT
-      s4 PUSH
-          RAWRESERVE
-          MYADDR
-      18 s() PUSH
-      SWAP
-      19 s() PUSH
-      $JettonWallet$_init_child INLINECALLDICT
-      300000000 PUSHINT
-      1 PUSHINT
-      TRUE
-          MYADDR
-      25 s() PUSH
-      17 s() 30 s() XCHG
-      16 s() 29 s() XCHG
-      s15 28 s() XCHG
-      s14 27 s() XCHG
-      s13 26 s() XCHG
-      s12 25 s() XCHG
-      s11 24 s() XCHG
-      235000000 PUSHINT
-      24 s() PUSH
-      s0 s12 XCHG
-      s11 24 s() XCHG
-      s10 24 s() XCHG
-      s9 22 s() XCHG
-      s8 23 s() XCHG
-      s0 s7 XCHG
-      s6 32 s() XCHG
-      s5 26 s() XCHG
-      s4 30 s() XCHG
-      s3 29 s() XCHG
-      s2 33 s() XCHG
-      s1 34 s() XCHG
-      s0 25 s() XCHG
-      27 s() PUSH
-      23 s() PUSH
-      $LaunchpadJetton$_fun_provideLpBody INLINECALLDICT
-      TRUE
-          NEWC
-          1 STI
-          STREF
-      $Builder$_fun_asSlice INLINECALLDICT
-      20 s() PUSH
-      s0 s5 XCHG
-      s4 22 s() XCHG
-      s3 30 s() XCHG
-      s2 34 s() XCHG
-      s0 35 s() XCHG
-      SWAP
-      $JettonTransferInternal$_constructor_queryId_amount_sender_responseDestination_forwardTonAmount_forwardPayload INLINECALLDICT
-      NEWC
-      $JettonTransferInternal$_store_cell INLINECALLDICT
-      20 s() PUSH
-      s0 s6 XCHG
-      s5 29 s() XCHG
-      s4 23 s() XCHG
-      s3 27 s() XCHG
       s1 s2 XCHG
-      s1 20 s() XCHG
-      s0 22 s() XCHG
-      $SendParameters$_constructor_to_value_mode_bounce_body_code_data INLINECALLDICT
-          NEWC
-          b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
-          1 STI               // store `bounce`
-          b{000} STSLICECONST // store bounced = false and src = addr_none
-          STSLICE             // store `to`
-          SWAP
-          STGRAMS             // store `value`
-          105 PUSHINT         // 1 + 4 + 4 + 64 + 32
-          STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
-          // → Stack state
-          // s0: Builder
-          // s1: `data`
-          // s2: `code`
-          // s3: `body`
-          // s4: `mode`
-          // Group 2: Placing the Builder after code and data, then checking those for nullability
-          s2 XCHG0
-          DUP2
-          ISNULL
-          SWAP
-          ISNULL
-          AND
-          // → Stack state
-          // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
-          // s1: `code`
-          // s2: `data`
-          // s3: Builder
-          // s4: `body`
-          // s5: `mode`
-          // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
-          <{
-              DROP2 // drop `data` and `code`, since either of those is null
-              b{0} STSLICECONST
-          }> PUSHCONT
-          // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
-          <{
-              // _ split_depth:(Maybe (## 5))
-              //   special:(Maybe TickTock)
-              //   code:(Maybe ^Cell)
-              //   data:(Maybe ^Cell)
-              //   library:(Maybe ^Cell)
-              // = StateInit;
-              ROT                // place message Builder on top
-              b{10} STSLICECONST // store Maybe = true, Either = false
-              // Start composing inlined StateInit
-              b{00} STSLICECONST // store split_depth and special first
-              STDICT             // store code
-              STDICT             // store data
-              b{0} STSLICECONST  // store library
-          }> PUSHCONT
-          // Group 3: IFELSE that does the branching shown above
-          IFELSE
-          // → Stack state
-          // s0: Builder
-          // s1: null or StateInit
-          // s2: `body`
-          // s3: `mode`
-          // Group 4: Finalizing the message
-          STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
-          ENDC
-          // → Stack state
-          // s0: Cell
-          // s1: `mode`
-          // Group 5: Sending the message, with `mode` on top
-          SWAP
-          SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
-      s2 PUSH
+      THROWANYIFNOT
+      50000000 PUSHINT
+      0 PUSHINT
+          RAWRESERVE
+      s1 19 s() XCHG
+      s0 20 s() XCHG
       19 s() PUSH
-      300000000 PUSHINT
-      ADD
-      10000000 PUSHINT
-      ADD
-      s11 19 s() XCHG
-      s10 18 s() XCHG
-      s9 17 s() XCHG
-      s8 16 s() XCHG
-      s7 s15 XCHG
-      s6 s14 XCHG
-      s5 s13 XCHG
-      s4 s12 XCHG
-      s3 s11 XCHG
-      s2 s10 XCHG
-      s8 24 s() XCHG
-      s2 s7 XCHG
-      s6 22 s() XCHG
-      s2 s5 XCHG
-      s4 26 s() XCHG
-      s2 s3 XCHG
-      s2 21 s() XCHG
-      s1 25 s() XCHG
-      s0 24 s() XCHG
-      1 PUSHINT
-      s0 22 s() XCHG
-      TRUE
-      s0 24 s() XCHG
-      $LaunchpadJetton$_fun_provideLpBody INLINECALLDICT
-      TRUE
-          NEWC
-      32736093 PUSHINT
-      SWAP
-      32 STU
-      28 s() PUSH
-      SWAP
-      64 STU
-      SWAP
-      s0 22 s() XCHG
-          STVARUINT16
-      s15 PUSH
-          STSLICER
-      s1 21 s() XCHG
-          1 STI
-      s1 20 s() XCHG
-          STREF
-          ENDC
-      s4 24 s() XCHG
-      s3 23 s() XCHG
-      s2 20 s() XCHG
-      s1 21 s() XCHG
-      $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
-          NEWC
-          b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
-          1 STI               // store `bounce`
-          b{000} STSLICECONST // store bounced = false and src = addr_none
-          STSLICE             // store `to`
-          SWAP
-          STGRAMS             // store `value`
-          105 PUSHINT         // 1 + 4 + 4 + 64 + 32
-          STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
-          // → Stack state
-          // s0: Builder
-          // s1: `data`
-          // s2: `code`
-          // s3: `body`
-          // s4: `mode`
-          // Group 2: Placing the Builder after code and data, then checking those for nullability
-          s2 XCHG0
-          DUP2
-          ISNULL
-          SWAP
-          ISNULL
-          AND
-          // → Stack state
-          // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
-          // s1: `code`
-          // s2: `data`
-          // s3: Builder
-          // s4: `body`
-          // s5: `mode`
-          // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
-          <{
-              DROP2 // drop `data` and `code`, since either of those is null
-              b{0} STSLICECONST
-          }> PUSHCONT
-          // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
-          <{
-              // _ split_depth:(Maybe (## 5))
-              //   special:(Maybe TickTock)
-              //   code:(Maybe ^Cell)
-              //   data:(Maybe ^Cell)
-              //   library:(Maybe ^Cell)
-              // = StateInit;
-              ROT                // place message Builder on top
-              b{10} STSLICECONST // store Maybe = true, Either = false
-              // Start composing inlined StateInit
-              b{00} STSLICECONST // store split_depth and special first
-              STDICT             // store code
-              STDICT             // store data
-              b{0} STSLICECONST  // store library
-          }> PUSHCONT
-          // Group 3: IFELSE that does the branching shown above
-          IFELSE
-          // → Stack state
-          // s0: Builder
-          // s1: null or StateInit
-          // s2: `body`
-          // s3: `mode`
-          // Group 4: Finalizing the message
-          STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
-          ENDC
-          // → Stack state
-          // s0: Cell
-          // s1: `mode`
-          // Group 5: Sending the message, with `mode` on top
-          SWAP
-          SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+      $LaunchpadJetton$_fun_migrate INLINECALLDICT
       0 PUSHINT
       7 PUSHPOW2
       FALSE
-      s0 23 s() XCHG
+      s0 22 s() XCHG
       $JettonExcesses$_constructor_queryId INLINECALLDICT
       NEWC
       $JettonExcesses$_store_cell INLINECALLDICT
-      s4 20 s() XCHG
+      s4 23 s() XCHG
       s1 s3 s0 XCHG3
-      s1 23 s() XCHG
+      s1 22 s() XCHG
       $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
           NEWC
           b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
@@ -2515,14 +2588,11 @@ PROGRAM{
           // Group 5: Sending the message, with `mode` on top
           SWAP
           SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
-      s11 18 s() XCHG
-      s10 17 s() XCHG
-      s9 16 s() XCHG
-      s8 s15 XCHG
-      s7 s14 XCHG
-      7 7 BLKSWAP
-      s1 s6 XCHG
-      5 ROLL
+      16 s() 18 s() XCHG
+      s15 17 s() XCHG
+      s14 16 s() XCHG
+      s13 s15 XCHG
+      2 13 BLKSWAP
       $LaunchpadJetton$_contract_store INLINECALLDICT
     }>
     OVER

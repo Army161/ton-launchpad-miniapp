@@ -2,10 +2,11 @@ import { Address, beginCell, toNano } from '@ton/core';
 import { describe, expect, it } from 'vitest';
 import { storeBuy, storeCreateToken } from '../src/contracts/LaunchpadFactory';
 import { JettonWallet, storeJettonBurn } from '../src/contracts/JettonWallet';
-import { LaunchpadJetton } from '../src/contracts/LaunchpadJetton';
+import { LaunchpadJetton, storeMigrate } from '../src/contracts/LaunchpadJetton';
 import { LaunchpadFactory } from '../src/contracts/LaunchpadFactory';
 import {
   buildBuyBody,
+  buildMigrateBody,
   buildCreateTokenBody,
   buildSellBody,
   canSendSell,
@@ -41,6 +42,12 @@ describe('message encoding matches the compiled contract ABI', () => {
   it('Buy with a referrer', () => {
     const ours = buildBuyBody(toNano('2'), 123n, 7n, B);
     const abi = beginCell().store(storeBuy({ $$type: 'Buy', queryId: 7n, tonAmount: toNano('2'), minTokensOut: 123n, referrer: B })).endCell();
+    expect(ours.equals(abi)).toBe(true);
+  });
+
+  it('Migrate', () => {
+    const ours = buildMigrateBody(4n);
+    const abi = beginCell().store(storeMigrate({ $$type: 'Migrate', queryId: 4n })).endCell();
     expect(ours.equals(abi)).toBe(true);
   });
 

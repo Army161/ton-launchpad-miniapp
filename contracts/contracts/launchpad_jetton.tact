@@ -136,13 +136,18 @@ contract LaunchpadJetton {
         self.totalReferrerFees = self.totalReferrerFees + referrerFee;
         self.tradeCount = self.tradeCount + 1;
 
-        if (self.realTonRaised >= GRADUATION_TARGET) {
+        // The buy that reaches the target also moves the liquidity to STON.fi in
+        // this same transaction (ADR-014): no separate Migrate step, no keeper.
+        let graduatesNow: Bool = self.realTonRaised >= GRADUATION_TARGET;
+        if (graduatesNow) {
             self.graduated = true;
             emit(GraduatedEvent{ queryId: queryId, realTonRaised: self.realTonRaised }.toCell());
         }
 
         // Lock the reserve first: every send below can only spend what is left.
-        nativeReserve(self.realTonRaised + MINTER_MIN_STORAGE, ReserveExact);
+        // On the graduating buy the reserve is about to leave for the DEX, so only
+        // the storage buffer stays locked.
+        nativeReserve((graduatesNow ? 0 : self.realTonRaised) + MINTER_MIN_STORAGE, ReserveExact);
         self.payFees(q.creatorFee, platformFee);
         if (referrerFee > 0) {
             send(SendParameters{
@@ -171,6 +176,12 @@ contract LaunchpadJetton {
             realTonRaised: self.realTonRaised,
         }.toCell());
 
+        if (graduatesNow) {
+            self.migrate(queryId);
+        }
+
+        // The buyer's mint carries what is left: unused gas, plus the unused part
+        // of the DEX budget on the graduating buy.
         self.mint(buyer, q.tokensOut, queryId, SendRemainingBalance, 0);
     }
 
@@ -240,11 +251,35 @@ contract LaunchpadJetton {
         });
     }
 
-    // ── Graduation → STON.fi pool (permissionless, ADR-009) ────────────────
+    // ── Graduation → STON.fi pool (on-chain, ADR-009 / ADR-014) ────────────
+    // The buy that reaches GRADUATION_TARGET calls migrate() itself, so a token
+    // graduates and gets its STON.fi pool in one transaction. This message stays
+    // as a permissionless fallback (and for tools written against the first
+    // factory); on this code it can only answer "Already migrated".
+    receive(msg: Migrate) {
+        let ctx: Context = context();
+        require(self.graduated, "Not graduated");
+        require(!self.migrated, "Already migrated");
+        require(ctx.value >= MIGRATE_GAS, "Insufficient TON attached");
+
+        nativeReserve(MINTER_MIN_STORAGE, ReserveExact);
+        self.migrate(msg.queryId);
+
+        // What is left (caller's gas plus the unused DEX budget) returns to the caller.
+        send(SendParameters{
+            to: ctx.sender,
+            value: 0,
+            mode: SendRemainingBalance,
+            bounce: false,
+            body: JettonExcesses{ queryId: msg.queryId }.toCell(),
+        });
+    }
+
     // Sends both legs of a STON.fi v2 provide_lp straight to the router: the
     // remaining supply is minted to the router's jetton wallet and the curve's
     // TON goes through the router's pTON wallet. LP tokens go to the zero
-    // address, so nobody ever holds the pool's liquidity.
+    // address, so nobody ever holds the pool's liquidity. The caller must have
+    // reserved only MINTER_MIN_STORAGE: the legs spend the curve's reserve.
     //
     // The mint is also what opens the router's jetton wallet (ADR-010): before
     // it nobody can put this token into the router, so the pool is empty when
@@ -253,12 +288,7 @@ contract LaunchpadJetton {
     // router refuses a leg (router locked, deadline passed, too little gas), or
     // in the liquidity manager's LP account on the pool when the pool refuses
     // the pair (min_lp_out not met). `npm run graduate -- status` tells which.
-    receive(msg: Migrate) {
-        let ctx: Context = context();
-        require(self.graduated, "Not graduated");
-        require(!self.migrated, "Already migrated");
-        require(ctx.value >= MIGRATE_GAS, "Insufficient TON attached");
-
+    fun migrate(queryId: Int) {
         let tonLiquidity: Int = self.realTonRaised - DEX_MIGRATION_COST;
         let tokenLiquidity: Int = self.virtualTokens;
         let lpFloor: Int = minLpOut(tonLiquidity, tokenLiquidity);
@@ -268,27 +298,25 @@ contract LaunchpadJetton {
         self.totalSupply = self.totalSupply + tokenLiquidity;
 
         emit(MigratedEvent{
-            queryId: msg.queryId,
+            queryId: queryId,
             router: self.dex.router,
             tonLiquidity: tonLiquidity,
             tokenLiquidity: tokenLiquidity,
             minLpOut: lpFloor,
         }.toCell());
 
-        let routerJettonWallet: Address = contractAddress(initOf JettonWallet(self.dex.router, myAddress(), self.dex.router));
+        let init: StateInit = initOf JettonWallet(self.dex.router, myAddress(), self.dex.router);
+        let routerJettonWallet: Address = contractAddress(init);
         let deadline: Int = now() + DEX_DEADLINE;
 
-        nativeReserve(MINTER_MIN_STORAGE, ReserveExact);
-
         // Jetton leg: mint straight to the router, notification carries provide_lp.
-        let init: StateInit = initOf JettonWallet(self.dex.router, myAddress(), self.dex.router);
         send(SendParameters{
             to: routerJettonWallet,
             value: DEX_JETTON_SIDE_VALUE,
             mode: SendPayGasSeparately,
             bounce: true,
             body: JettonTransferInternal{
-                queryId: msg.queryId,
+                queryId: queryId,
                 amount: tokenLiquidity,
                 sender: myAddress(),
                 responseDestination: self.treasury,
@@ -310,28 +338,22 @@ contract LaunchpadJetton {
             bounce: true,
             body: beginCell()
                 .storeUint(PTON_TON_TRANSFER_OP, 32)
-                .storeUint(msg.queryId, 64)
+                .storeUint(queryId, 64)
                 .storeCoins(tonLiquidity)
                 .storeAddress(self.liquidityManager)
                 .storeBool(true)
                 .storeRef(self.provideLpBody(routerJettonWallet, lpFloor, deadline))
                 .endCell(),
         });
-
-        // What is left (caller's gas plus the unused DEX budget) returns to the caller.
-        send(SendParameters{
-            to: ctx.sender,
-            value: 0,
-            mode: SendRemainingBalance,
-            bounce: false,
-            body: JettonExcesses{ queryId: msg.queryId }.toCell(),
-        });
     }
 
     // A DEX leg that bounces (wrong router config) must not strand the
     // liquidity: it is forwarded to the liquidity manager, the documented fallback.
+    // Only the router's leg counts: a buyer's mint bouncing (which a fresh wallet
+    // with state init does not do) must not hand that buyer's tokens to anyone.
     bounced(msg: bounced<JettonTransferInternal>) {
-        if (self.migrated) {
+        let routerJettonWallet: Address = contractAddress(initOf JettonWallet(self.dex.router, myAddress(), self.dex.router));
+        if (self.migrated && sender() == routerJettonWallet) {
             self.mint(self.liquidityManager, msg.amount, msg.queryId, SendRemainingValue, 0);
         }
     }
@@ -495,7 +517,7 @@ contract LaunchpadJetton {
             totalCreatorFees: self.totalCreatorFees,
             totalPlatformFees: self.totalPlatformFees,
             tradeCount: self.tradeCount,
-            progressBps: min(BPS, self.realTonRaised * BPS / GRADUATION_TARGET),
+            progressBps: self.graduated ? BPS : min(BPS, self.realTonRaised * BPS / GRADUATION_TARGET),
             totalReferrerFees: self.totalReferrerFees,
         };
     }

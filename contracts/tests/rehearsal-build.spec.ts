@@ -1,6 +1,6 @@
 /**
  * The testnet rehearsal build (scripts/build-rehearsal.mjs) graduates at 1.5 TON
- * and still migrates to STON.fi in one Migrate. Skipped when the build is absent.
+ * and its graduating buy migrates to STON.fi by itself (ADR-014). Skipped when the build is absent.
  */
 import { Blockchain } from '@ton/sandbox';
 import { beginCell, toNano } from '@ton/core';
@@ -12,7 +12,7 @@ const OUT = path.join(__dirname, '..', 'build-rehearsal', 'out');
 const built = fs.existsSync(path.join(OUT, 'Launchpad_LaunchpadFactory.ts'));
 
 (built ? describe : describe.skip)('rehearsal build', () => {
-    it('graduates at 1.5 TON and seeds STON.fi with one Migrate', async () => {
+    it('graduates at 1.5 TON and seeds STON.fi in the graduating buy', async () => {
         // eslint-disable-next-line @typescript-eslint/no-require-imports
         const { LaunchpadFactory } = require(path.join(OUT, 'Launchpad_LaunchpadFactory'));
         // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -28,10 +28,10 @@ const built = fs.existsSync(path.join(OUT, 'Launchpad_LaunchpadFactory.ts'));
             { $$type: 'CreateToken', queryId: 0n, salt: 1n, content: beginCell().storeUint(0, 8).endCell(), initialBuyTon: 0n });
         const jetton = chain.openContract(await LaunchpadJetton.fromInit(factory.address, owner.address, 1n));
         const gross = (toNano('1.5') * 10000n) / 9800n + toNano('0.01');
-        await jetton.send(owner.getSender(), { value: gross + toNano('0.1') }, { $$type: 'Buy', queryId: 0n, tonAmount: gross, minTokensOut: 0n, referrer: null });
-        expect((await jetton.getGetCurveState()).graduated).toBe(true);
-        const res = await jetton.send(owner.getSender(), { value: toNano('0.1') }, { $$type: 'Migrate', queryId: 0n });
+        const res = await jetton.send(owner.getSender(), { value: gross + toNano('0.1') }, { $$type: 'Buy', queryId: 0n, tonAmount: gross, minTokensOut: 0n, referrer: null });
         expect(res.transactions).toHaveTransaction({ from: jetton.address, to: pton.address, success: true });
-        expect((await jetton.getGetCurveState()).migrated).toBe(true);
+        const s = await jetton.getGetCurveState();
+        expect(s.graduated).toBe(true);
+        expect(s.migrated).toBe(true);
     });
 });

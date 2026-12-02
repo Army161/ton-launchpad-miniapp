@@ -205,16 +205,21 @@ async function main() {
         to: jetton.address, value: gross + toNano('0.1'),
         body: beginCell().store(storeBuy({ $$type: 'Buy', queryId: 0n, tonAmount: gross, minTokensOut: 0n, referrer: null })).endCell(),
     });
-    if (!(await jetton.getGetCurveState()).graduated) fail('3. Buy to graduation', r);
+    // ADR-014: the buy that reaches the target migrates in the same transaction.
+    // No Migrate message is sent; the pool must exist after this buy alone.
+    const afterBuy = await jetton.getGetCurveState();
+    if (!afterBuy.graduated) fail('3. Buy to graduation', r);
     console.log(`3. Bought ${Number(gross) / 1e9} TON, graduated: PASS`);
+    if (!afterBuy.migrated) fail('4. Graduating buy did not migrate', r);
+    const aborted = r.transactions.filter((t) => (t.description as { aborted?: boolean }).aborted);
+    console.log(`4. Migrated by the graduating buy itself, no Migrate sent: PASS (${r.transactions.length} transactions, ${aborted.length} aborted)`);
 
-    r = await deployer.send({
+    // The old Migrate entry point is only a fallback now and has nothing to do.
+    const again = await deployer.send({
         to: jetton.address, value: toNano('0.1'),
         body: beginCell().store(storeMigrate({ $$type: 'Migrate', queryId: 0n })).endCell(),
     });
-    if (!(await jetton.getGetCurveState()).migrated) fail('4. Migrate', r);
-    const aborted = r.transactions.filter((t) => (t.description as { aborted?: boolean }).aborted);
-    console.log(`4. Migrated: PASS (${r.transactions.length} transactions, ${aborted.length} aborted)`);
+    if (!again.transactions.some((t) => (t.description as { aborted?: boolean }).aborted)) fail('4b. Second migration was not refused', again);
 
     const routerJettonWallet = await jetton.getGetWalletAddress(router);
     const routerContract = await chain.getContract(router);
