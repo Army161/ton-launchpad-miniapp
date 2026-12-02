@@ -174,7 +174,7 @@ anywhere: the curve was closed and the pool did not exist.
 - The buy that brings `realTonRaised` to 1,500 TON or more now runs the migration in the same transaction: it reserves
   only the storage buffer, pays the trade fees, sends both STON.fi `provide_lp` legs exactly as ADR-009 describes
   (same payloads, LP to the zero address, `min_lp_out`, refund to the liquidity manager, one-day deadline), then mints
-  the buyer's tokens with what is left. The pool exists, with its LP burned, the moment the token graduates.
+  the buyer's tokens with what is left. When STON.fi processes both legs (seconds later), the pool exists with its LP burned; no further step is needed.
 - The DEX gas still comes from the reserve (`DEX_MIGRATION_COST`, 0.65 TON), so the graduating buyer attaches the usual
   `BUY_GAS` and pays nothing extra; the unused part of the DEX budget (about 0.04 TON) comes back to them with the
   change. Measured in the sandbox: the graduating buy costs the buyer less than an ordinary buy's gas.
