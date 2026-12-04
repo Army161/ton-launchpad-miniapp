@@ -2,6 +2,7 @@ import { Address } from '@ton/core';
 import { CHAIN, UserRejectsError, useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  claimSend,
   DEPLOY_VALUE,
   factoryInfoProblem,
   forgetSend,
@@ -9,10 +10,11 @@ import {
   MIN_DEPLOYER_BALANCE,
   pendingSend,
   planFactoryDeploy,
-  rememberSend,
   safeSendStore,
   SEND_VALID_SECONDS,
+  sendSurvivesReload,
   type FactoryPlan,
+  type SendLocks,
 } from '../lib/factoryDeploy';
 import { checkMainnetDex, confirmBeforeSend, mainnetReader } from '../lib/factoryDeployChain';
 import styles from './DeployFactory.module.css';
@@ -24,9 +26,9 @@ type State =
   | { kind: 'idle' }
   | { kind: 'checking'; beforeSend?: boolean }
   | { kind: 'ready'; plan: FactoryPlan; source: string; balance: bigint; note?: string }
-  | { kind: 'approve'; plan: FactoryPlan }
-  | { kind: 'waiting'; plan: FactoryPlan }
-  | { kind: 'late'; plan: FactoryPlan; until: number }
+  | { kind: 'approve'; plan: FactoryPlan; unsaved?: boolean }
+  | { kind: 'waiting'; plan: FactoryPlan; unsaved?: boolean }
+  | { kind: 'late'; plan: FactoryPlan; until: number; unsaved?: boolean }
   | { kind: 'done'; plan: FactoryPlan; launches: bigint }
   | { kind: 'error'; message: string };
 
@@ -40,6 +42,11 @@ const PINNED = {
 };
 /** The one send this page asked a wallet for is remembered across a reload (a phone may reload on the way back). */
 const sends = safeSendStore(() => window.localStorage);
+/** Web Locks, where the browser has them: the final look-and-record before a send is then one step for all tabs. */
+const browserLocks = (): SendLocks | undefined => {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? { request: (name, run) => locks.request(name, run) } : undefined;
+};
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -119,6 +126,15 @@ export function DeployFactory() {
     else turn.current++;
   }, [owner, onMainnet, check]);
 
+  // Leaving the page ends whatever is running: a check before a send that is still pending must not go on to record
+  // a send and open the wallet for a page that is no longer shown.
+  useEffect(
+    () => () => {
+      turn.current++;
+    },
+    [],
+  );
+
   const deploy = useCallback(
     async (ready: Extract<State, { kind: 'ready' }>) => {
       const { plan } = ready;
@@ -144,10 +160,23 @@ export function DeployFactory() {
       }
       if (turn.current !== mine) return;
       const validUntil = nowSeconds() + SEND_VALID_SECONDS;
-      // Remembered before the wallet opens: the page may be reloaded while the wallet app is in front.
-      rememberSend(sends, plan.factory, validUntil);
-      const late: State = { kind: 'late', plan, until: pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil };
-      show({ kind: 'approve', plan });
+      // Remembered before the wallet opens: the page may be reloaded while the wallet app is in front. The checks
+      // above took about ten seconds, so the look for an unresolved send is repeated here, in one step with the
+      // record that every tab shares: a second tab that was also on "ready" gets "Do not send again", not a wallet.
+      const claim = await claimSend(sends, plan.factory, validUntil, nowSeconds(), browserLocks());
+      if (!claim.claimed) {
+        show({ kind: 'late', plan, until: claim.until });
+        return;
+      }
+      if (turn.current !== mine) {
+        // The page was left while the claim was taken: nothing was asked of the wallet, so nothing is unresolved.
+        forgetSend(sends, plan.factory);
+        return;
+      }
+      // Storage closed or full: the record lives only in this page view, and a reload would offer the deploy again.
+      const unsaved = !sendSurvivesReload(sends, plan.factory);
+      const late: State = { kind: 'late', plan, until: pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil, unsaved };
+      show({ kind: 'approve', plan, unsaved });
       try {
         await tonConnectUI.sendTransaction({
           validUntil,
@@ -163,7 +192,7 @@ export function DeployFactory() {
         } else show(late);
         return;
       }
-      show({ kind: 'waiting', plan });
+      show({ kind: 'waiting', plan, unsaved });
       for (let i = 0; i < POLLS && turn.current === mine; i++) {
         await sleep(POLL_MS);
         try {
@@ -272,6 +301,13 @@ export function DeployFactory() {
             Check again
           </button>
         </>
+      )}
+
+      {(state.kind === 'approve' || state.kind === 'waiting' || state.kind === 'late') && state.unsaved && (
+        <p className={styles.warn}>
+          This browser could not save a note of your request. Do not reload or close this page until it shows the result: after a reload it would
+          offer the deploy again while the first one may still arrive.
+        </p>
       )}
 
       {state.kind === 'done' && (

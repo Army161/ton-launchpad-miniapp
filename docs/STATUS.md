@@ -205,3 +205,20 @@ which would have put that id into the public image address in a token's immutabl
 wallet (SECURITY #30). The folder is now a keyed hash of the id; the id is written only to the function log.
 Production never ran the affected code (it stores uploads as `tokens/<uuid>`). The two self-test images of the
 preview sit under `selftest/` and carry no id. Not checked on a preview after this change.
+
+Security review, 2026-12-03 (branch `claude/security-review-2026-12-03`, on top of 11da46b, which is also what
+production runs: `dpl_BDKpNnDbF8sEVps3qSvpJ2yRervg`). Checked from a cloud session, the founder's desktop was off, so
+work that exists only there was not seen. Passed: the factory `EQBJLEGj…-55` and the one launched token carry exactly
+the code this repository builds (code cell hashes `8ea37ef9…0f9b` and `7ee01e78…7929`, read from toncenter); contracts
+build with wrappers in sync, 96 contract tests and 262 app tests on 11da46b; a scan of all 110 commits on every branch
+for secrets found one test constant and no credential; Semgrep (TypeScript, React, Node, secrets, OWASP, GitHub
+Actions rule sets) reported only the unpinned actions of SECURITY #36; production refused unsigned, `alg: none` and
+weak-secret tokens, wrong initData and malformed addresses, and served no source map, env file or self-test. Found and
+fixed here: SECURITY #32 (response headers) and #33 (the three open notes on the factory deploy page, which ADR-014
+will need again). Found and left for the founder: #34 (no rate limit in front of the API), #35 (the Blob token is
+readable and in every environment), #36 (actions and the Vercel CLI are not pinned), #37 (PR #19 has had no CI run;
+PR #20 offers the merge). Review threads: all 52 were listed with their state and the 8 unresolved ones read in full; the four still open on
+PRs #16 and #17 were already fixed by 124ade7 and the one on `api/_lib/quota.ts` by e623b19; the other three are #33. Dependabot PR #18 (react-router 7.18.7, cross-spawn 7.1.2)
+is green and unmerged. On this branch: lint 0 errors, 264 app tests, build, bundle clean. Not done: a test inside
+Telegram or with a real wallet, a load test (only two bursts of 30 and 40 requests were sent), and an independent
+audit of the contracts (SECURITY #12 stays open).

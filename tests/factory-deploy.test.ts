@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { LaunchpadFactory, type FactoryInfo } from '../src/contracts/LaunchpadFactory';
 import {
   checkRouterInfo,
+  claimSend,
   DEPLOY_VALUE,
   factoryInfoProblem,
   forgetSend,
@@ -14,6 +15,8 @@ import {
   safeSendStore,
   SEND_EXPIRY_MARGIN_SECONDS,
   SEND_VALID_SECONDS,
+  sendSurvivesReload,
+  type SendLocks,
   type SendStore,
 } from '../src/lib/factoryDeploy';
 import { checkMainnetDex, confirmBeforeSend, fetchRouterInfo, mainnetReader, RouterApiUnreachable, spacedQueue } from '../src/lib/factoryDeployChain';
@@ -335,6 +338,77 @@ describe('a send that is not resolved allows no second send', () => {
     const full = safeSendStore(() => ({ getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: () => undefined }));
     rememberSend(full, p.factory, T + SEND_VALID_SECONDS);
     expect(pendingSend(full, p.factory, T)).toMatchObject({ expired: false });
+  });
+
+  it('knows when a reload would lose the record, so the page can say "do not reload"', async () => {
+    const p = await plan();
+    const backing = memory();
+    const working = safeSendStore(() => backing);
+    expect(sendSurvivesReload(working, p.factory)).toBe(false);
+    rememberSend(working, p.factory, T + SEND_VALID_SECONDS);
+    expect(sendSurvivesReload(working, p.factory)).toBe(true);
+    // "A reload" with working storage: a new store over the same storage still has it.
+    expect(pendingSend(safeSendStore(() => backing), p.factory, T)).toMatchObject({ expired: false });
+    forgetSend(working, p.factory);
+    expect(sendSurvivesReload(working, p.factory)).toBe(false);
+
+    const closedStorage = (): SendStore => {
+      throw new Error('SecurityError');
+    };
+    const closed = safeSendStore(closedStorage);
+    rememberSend(closed, p.factory, T + SEND_VALID_SECONDS);
+    expect(pendingSend(closed, p.factory, T)).toMatchObject({ expired: false });
+    expect(sendSurvivesReload(closed, p.factory)).toBe(false);
+    // "A reload" with closed storage: the new page view knows nothing of the send, which is why the page warns.
+    expect(pendingSend(safeSendStore(closedStorage), p.factory, T)).toBeNull();
+
+    const full = safeSendStore(() => ({ getItem: () => null, setItem: () => { throw new Error('QuotaExceededError'); }, removeItem: () => undefined }));
+    rememberSend(full, p.factory, T + SEND_VALID_SECONDS);
+    expect(sendSurvivesReload(full, p.factory)).toBe(false);
+  });
+
+  it('lets only one of two tabs record a send after the checks, and the other only verify', async () => {
+    const p = await plan();
+    const shared = memory();
+    const tabA = safeSendStore(() => shared);
+    const tabB = safeSendStore(() => shared);
+    // One lock for both tabs, as the browser gives: the second request runs after the first has finished.
+    let queue: Promise<unknown> = Promise.resolve();
+    const order: string[] = [];
+    const locks: SendLocks = {
+      request: (name, run) => {
+        order.push(name);
+        const result = queue.then(run);
+        queue = result.catch(() => undefined);
+        return result;
+      },
+    };
+    const until = T + SEND_VALID_SECONDS + SEND_EXPIRY_MARGIN_SECONDS;
+
+    // Both tabs were on "ready" and both finished their checks: both ask at the same moment.
+    const [a, b] = await Promise.all([
+      claimSend(tabA, p.factory, T + SEND_VALID_SECONDS, T, locks),
+      claimSend(tabB, p.factory, T + 3 + SEND_VALID_SECONDS, T + 3, locks),
+    ]);
+    expect(a).toEqual({ claimed: true });
+    expect(b).toEqual({ claimed: false, until });
+    // The second tab did not overwrite the first tab's record.
+    expect(pendingSend(tabB, p.factory, T + 3)).toEqual({ until, expired: false });
+    expect(order).toEqual(Array(2).fill(`factory-deploy:send:${p.factory.toRawString()}`));
+
+    // Without Web Locks the look and the record are still one synchronous step.
+    forgetSend(tabA, p.factory);
+    expect(await claimSend(tabA, p.factory, T + SEND_VALID_SECONDS, T)).toEqual({ claimed: true });
+    expect(await claimSend(tabB, p.factory, T + SEND_VALID_SECONDS, T)).toEqual({ claimed: false, until });
+
+    // A proven refusal clears the record and an expired one no longer blocks: either way the next claim succeeds.
+    forgetSend(tabA, p.factory);
+    expect(await claimSend(tabB, p.factory, T + SEND_VALID_SECONDS, T, locks)).toEqual({ claimed: true });
+    expect(await claimSend(tabA, p.factory, until + 1 + SEND_VALID_SECONDS, until + 1, locks)).toEqual({ claimed: true });
+
+    // Another wallet's factory has its own lock name and its own record.
+    const other = await planFactoryDeploy({ owner: OTHER, treasury, router: expected.router, ptonWallet: expected.ptonWallet });
+    expect(await claimSend(tabB, other.factory, T + SEND_VALID_SECONDS, T, locks)).toEqual({ claimed: true });
   });
 });
 
