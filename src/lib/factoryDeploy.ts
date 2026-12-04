@@ -121,8 +121,11 @@ export type SendStore = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 /** One entry per factory, so a try with another wallet does not erase what was asked of the first. */
 const pendingSendKey = (factory: Address) => `factory-deploy:pending-send:${factory.toRawString()}`;
 
+/** A SendStore that can also say whether the browser's storage, not only this page view's memory, holds an entry. */
+export type SafeSendStore = SendStore & { kept(key: string): boolean };
+
 /** A store that never throws and still works for this page view when the browser's storage is closed. */
-export function safeSendStore(storage: () => SendStore | undefined): SendStore {
+export function safeSendStore(storage: () => SendStore | undefined): SafeSendStore {
   const memory = new Map<string, string>();
   const real = <T>(read: (s: SendStore) => T): T | undefined => {
     try {
@@ -142,7 +145,87 @@ export function safeSendStore(storage: () => SendStore | undefined): SendStore {
       memory.delete(key);
       real((s) => s.removeItem(key));
     },
+    kept: (key) => {
+      const stored = real((s) => s.getItem(key));
+      if (stored === undefined || stored === null) return false;
+      // What this page view wrote must be what the storage holds; an entry another tab wrote is kept as it is.
+      const mine = memory.get(key);
+      return mine === undefined || mine === stored;
+    },
   };
+}
+
+/**
+ * Whether a reload would still find the send recorded for this factory. False when the browser's storage is closed or
+ * full: the record then lives only in this page view, and the page must tell the owner not to reload.
+ */
+export function sendSurvivesReload(store: SafeSendStore, factory: Address): boolean {
+  return store.kept(pendingSendKey(factory));
+}
+
+/** The part of the Web Locks API this page uses: one holder of a name at a time, across every tab of the browser. */
+export type SendLocks = { request<T>(name: string, run: () => T | Promise<T>): Promise<T> };
+
+/**
+ * The last step before the wallet opens. The checks before a send take about ten seconds, and another tab may have
+ * asked the wallet in that time, so this looks for an unresolved send once more and records this one only when there
+ * is none. With `locks`, the look and the record are one step that all tabs of the browser take in turn, so two tabs
+ * can never both record a send. Without them (an old browser) the two are still done together, with nothing awaited
+ * in between.
+ *
+ * `claimed: false` carries the other send's `until`: the caller must only verify, as for any unresolved send.
+ */
+export async function claimSend(
+  store: SendStore,
+  factory: Address,
+  validUntil: number,
+  nowSeconds: number,
+  locks?: SendLocks,
+): Promise<{ claimed: true } | { claimed: false; until: number }> {
+  const claim = (): { claimed: true } | { claimed: false; until: number } => {
+    const pending = pendingSend(store, factory, nowSeconds);
+    if (pending && !pending.expired) return { claimed: false, until: pending.until };
+    rememberSend(store, factory, validUntil);
+    return { claimed: true };
+  };
+  return underSendLock(factory, locks, claim);
+}
+
+/**
+ * Gives up a send this page recorded with `claimSend` and then did not make (the page was left, or the wallet
+ * refused it). Only the record of that very claim is removed: if it has expired meanwhile and another tab has
+ * recorded a send of its own, that tab's record stays. Under the same lock as the claim.
+ */
+export async function releaseSend(store: SendStore, factory: Address, validUntil: number, locks?: SendLocks): Promise<void> {
+  await underSendLock(factory, locks, () => {
+    const raw = store.getItem(pendingSendKey(factory));
+    if (!raw) return;
+    try {
+      if ((JSON.parse(raw) as { validUntil?: unknown } | null)?.validUntil !== validUntil) return;
+    } catch {
+      return;
+    }
+    forgetSend(store, factory);
+  });
+}
+
+/**
+ * Runs `step` under the factory's lock. A browser whose storage is closed can have Web Locks and still refuse the
+ * request (SecurityError) before the step has run: the step then runs without the lock, as in a browser without
+ * Web Locks, because this page must still be able to deploy there. A failure of the step itself is passed on.
+ */
+async function underSendLock<T>(factory: Address, locks: SendLocks | undefined, step: () => T): Promise<T> {
+  if (!locks) return step();
+  let ran = false;
+  try {
+    return await locks.request(`factory-deploy:send:${factory.toRawString()}`, () => {
+      ran = true;
+      return step();
+    });
+  } catch (err) {
+    if (ran) throw err;
+    return step();
+  }
 }
 
 /** Called before the wallet is asked: from now until it is refused, seen on-chain or expired, this send is unresolved. */

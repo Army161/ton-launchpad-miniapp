@@ -2,6 +2,7 @@ import { Address } from '@ton/core';
 import { CHAIN, UserRejectsError, useTonConnectUI, useTonWallet } from '@tonconnect/ui-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  claimSend,
   DEPLOY_VALUE,
   factoryInfoProblem,
   forgetSend,
@@ -9,10 +10,12 @@ import {
   MIN_DEPLOYER_BALANCE,
   pendingSend,
   planFactoryDeploy,
-  rememberSend,
+  releaseSend,
   safeSendStore,
   SEND_VALID_SECONDS,
+  sendSurvivesReload,
   type FactoryPlan,
+  type SendLocks,
 } from '../lib/factoryDeploy';
 import { checkMainnetDex, confirmBeforeSend, mainnetReader } from '../lib/factoryDeployChain';
 import styles from './DeployFactory.module.css';
@@ -22,13 +25,13 @@ import styles from './DeployFactory.module.css';
 
 type State =
   | { kind: 'idle' }
-  | { kind: 'checking'; beforeSend?: boolean }
+  | { kind: 'checking'; beforeSend?: boolean; unsaved?: boolean }
   | { kind: 'ready'; plan: FactoryPlan; source: string; balance: bigint; note?: string }
-  | { kind: 'approve'; plan: FactoryPlan }
-  | { kind: 'waiting'; plan: FactoryPlan }
-  | { kind: 'late'; plan: FactoryPlan; until: number }
+  | { kind: 'approve'; plan: FactoryPlan; unsaved?: boolean }
+  | { kind: 'waiting'; plan: FactoryPlan; unsaved?: boolean }
+  | { kind: 'late'; plan: FactoryPlan; until: number; unsaved?: boolean }
   | { kind: 'done'; plan: FactoryPlan; launches: bigint }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string; unsaved?: boolean };
 
 const POLL_MS = 4000;
 const POLLS = 45;
@@ -40,7 +43,19 @@ const PINNED = {
 };
 /** The one send this page asked a wallet for is remembered across a reload (a phone may reload on the way back). */
 const sends = safeSendStore(() => window.localStorage);
+/** Web Locks, where the browser has them: the final look-and-record before a send is then one step for all tabs. */
+const browserLocks = (): SendLocks | undefined => {
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  return locks ? { request: (name, run) => locks.request(name, run) } : undefined;
+};
+/**
+ * True while this page view has an unresolved send that a reload would forget (storage closed or full). Kept beside
+ * `sends`, whose memory has the same lifetime, so that a check and an error can carry the warning too.
+ */
+let unsavedPending = false;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+/** "Do not send again", with the "do not reload" warning whenever a reload would lose the record of that send. */
+const lateFor = (plan: FactoryPlan, until: number): State => ({ kind: 'late', plan, until, unsaved: !sendSurvivesReload(sends, plan.factory) });
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -67,6 +82,7 @@ export function DeployFactory() {
     async (plan: FactoryPlan): Promise<State> => {
       // Called only once the factory is on-chain: whatever was sent is resolved.
       forgetSend(sends, plan.factory);
+      unsavedPending = false;
       const info = await reader.factoryInfo(plan.factory);
       const problem = factoryInfoProblem(info, plan);
       return problem ? { kind: 'error', message: `${problem} Do not use this factory; send this message to Claude.` } : { kind: 'done', plan, launches: info.launchCount };
@@ -80,7 +96,7 @@ export function DeployFactory() {
       const show = (next: State) => {
         if (turn.current === mine) setState(next);
       };
-      show({ kind: 'checking' });
+      show({ kind: 'checking', unsaved: unsavedPending });
       try {
         const dex = await checkMainnetDex(reader, PINNED);
         const plan = await planFactoryDeploy({
@@ -96,10 +112,12 @@ export function DeployFactory() {
         // A send that was asked for and neither refused nor seen on-chain may still arrive: verify only, no second send.
         const pending = pendingSend(sends, plan.factory, nowSeconds());
         if (pending && !pending.expired) {
-          show({ kind: 'late', plan, until: pending.until });
+          show(lateFor(plan, pending.until));
           return;
         }
         if (pending) forgetSend(sends, plan.factory);
+        // No unresolved send is left for this factory: nothing a reload could forget.
+        unsavedPending = false;
         show({
           kind: 'ready',
           plan,
@@ -108,7 +126,7 @@ export function DeployFactory() {
           note: pending ? 'The earlier request expired without reaching the network, so you can send again.' : undefined,
         });
       } catch (err) {
-        show({ kind: 'error', message: errorText(err) });
+        show({ kind: 'error', message: errorText(err), unsaved: unsavedPending });
       }
     },
     [reader, verify],
@@ -118,6 +136,15 @@ export function DeployFactory() {
     if (owner && onMainnet) void check(owner);
     else turn.current++;
   }, [owner, onMainnet, check]);
+
+  // Leaving the page ends whatever is running: a check before a send that is still pending must not go on to record
+  // a send and open the wallet for a page that is no longer shown.
+  useEffect(
+    () => () => {
+      turn.current++;
+    },
+    [],
+  );
 
   const deploy = useCallback(
     async (ready: Extract<State, { kind: 'ready' }>) => {
@@ -131,7 +158,7 @@ export function DeployFactory() {
       try {
         const pending = pendingSend(sends, plan.factory, nowSeconds());
         if (pending && !pending.expired) {
-          show({ kind: 'late', plan, until: pending.until });
+          show(lateFor(plan, pending.until));
           return;
         }
         if ((await confirmBeforeSend(reader, PINNED, plan)) === 'deployed') {
@@ -144,10 +171,31 @@ export function DeployFactory() {
       }
       if (turn.current !== mine) return;
       const validUntil = nowSeconds() + SEND_VALID_SECONDS;
-      // Remembered before the wallet opens: the page may be reloaded while the wallet app is in front.
-      rememberSend(sends, plan.factory, validUntil);
-      const late: State = { kind: 'late', plan, until: pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil };
-      show({ kind: 'approve', plan });
+      // Remembered before the wallet opens: the page may be reloaded while the wallet app is in front. The checks
+      // above took about ten seconds, so the look for an unresolved send is repeated here, in one step with the
+      // record that every tab shares: a second tab that was also on "ready" gets "Do not send again", not a wallet.
+      let claim: Awaited<ReturnType<typeof claimSend>>;
+      try {
+        claim = await claimSend(sends, plan.factory, validUntil, nowSeconds(), browserLocks());
+      } catch (err) {
+        show({ kind: 'error', message: `${errorText(err)} Nothing was sent.` });
+        return;
+      }
+      if (!claim.claimed) {
+        show(lateFor(plan, claim.until));
+        return;
+      }
+      if (turn.current !== mine) {
+        // The page was left while the claim was taken: nothing was asked of the wallet, so this claim is given up.
+        // Only this claim: a record another tab has written since is not touched.
+        void releaseSend(sends, plan.factory, validUntil, browserLocks()).catch(() => undefined);
+        return;
+      }
+      // Storage closed or full: the record lives only in this page view, and a reload would offer the deploy again.
+      const unsaved = !sendSurvivesReload(sends, plan.factory);
+      unsavedPending = unsaved;
+      const late = lateFor(plan, pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil);
+      show({ kind: 'approve', plan, unsaved });
       try {
         await tonConnectUI.sendTransaction({
           validUntil,
@@ -158,12 +206,13 @@ export function DeployFactory() {
         // Only a refusal in the wallet proves nothing was sent. After any other failure the transaction may still
         // have gone out, so the page offers a check, not a second send.
         if (err instanceof UserRejectsError) {
-          forgetSend(sends, plan.factory);
+          await releaseSend(sends, plan.factory, validUntil, browserLocks()).catch(() => undefined);
+          unsavedPending = false;
           show({ ...ready, note: 'You declined it in the wallet, so nothing was sent. You can try again.' });
         } else show(late);
         return;
       }
-      show({ kind: 'waiting', plan });
+      show({ kind: 'waiting', plan, unsaved });
       for (let i = 0; i < POLLS && turn.current === mine; i++) {
         await sleep(POLL_MS);
         try {
@@ -272,6 +321,14 @@ export function DeployFactory() {
             Check again
           </button>
         </>
+      )}
+
+      {(state.kind === 'approve' || state.kind === 'waiting' || state.kind === 'late' || state.kind === 'checking' || state.kind === 'error') &&
+        state.unsaved && (
+        <p className={styles.warn}>
+          This browser could not save a note of your request. Do not reload or close this page until it shows the result: after a reload it would
+          offer the deploy again while the first one may still arrive.
+        </p>
       )}
 
       {state.kind === 'done' && (
