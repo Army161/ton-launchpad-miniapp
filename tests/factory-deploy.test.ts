@@ -11,6 +11,7 @@ import {
   MIN_DEPLOYER_BALANCE,
   pendingSend,
   planFactoryDeploy,
+  releaseSend,
   rememberSend,
   safeSendStore,
   SEND_EXPIRY_MARGIN_SECONDS,
@@ -409,6 +410,70 @@ describe('a send that is not resolved allows no second send', () => {
     // Another wallet's factory has its own lock name and its own record.
     const other = await planFactoryDeploy({ owner: OTHER, treasury, router: expected.router, ptonWallet: expected.ptonWallet });
     expect(await claimSend(tabB, other.factory, T + SEND_VALID_SECONDS, T, locks)).toEqual({ claimed: true });
+
+    // A record another tab wrote is in the browser's storage, so that tab's "Do not send again" needs no reload warning.
+    forgetSend(tabA, p.factory);
+    expect(await claimSend(tabA, p.factory, T + SEND_VALID_SECONDS, T, locks)).toEqual({ claimed: true });
+    expect(sendSurvivesReload(tabB, p.factory)).toBe(true);
+  });
+
+  it('still records the send when the browser has Web Locks but refuses the request, and passes on a failure of the step', async () => {
+    const p = await plan();
+    // Storage closed: the lock request is refused before the step runs (SecurityError), the record lives in memory.
+    const closed = safeSendStore(() => {
+      throw new Error('SecurityError');
+    });
+    const refusing: SendLocks = { request: () => Promise.reject(new DOMException('storage is disabled', 'SecurityError')) };
+    expect(await claimSend(closed, p.factory, T + SEND_VALID_SECONDS, T, refusing)).toEqual({ claimed: true });
+    expect(pendingSend(closed, p.factory, T)).toMatchObject({ expired: false });
+    expect(sendSurvivesReload(closed, p.factory)).toBe(false);
+    // The same refusal on a second try finds the first send and records nothing new.
+    expect(await claimSend(closed, p.factory, T + 9 + SEND_VALID_SECONDS, T + 9, refusing)).toMatchObject({ claimed: false });
+
+    // A step that ran and failed is not run a second time outside the lock.
+    let writes = 0;
+    const failing: SendStore = {
+      getItem: () => null,
+      setItem: () => {
+        writes++;
+        throw new Error('write failed');
+      },
+      removeItem: () => undefined,
+    };
+    const passing: SendLocks = { request: async (_name, run) => run() };
+    await expect(claimSend(failing, p.factory, T + SEND_VALID_SECONDS, T, passing)).rejects.toThrow('write failed');
+    expect(writes).toBe(1);
+  });
+
+  it('gives up only its own claim: a record another tab wrote in the meantime stays', async () => {
+    const p = await plan();
+    const shared = memory();
+    const tabA = safeSendStore(() => shared);
+    const tabB = safeSendStore(() => shared);
+    const mine = T + SEND_VALID_SECONDS;
+    const until = mine + SEND_EXPIRY_MARGIN_SECONDS;
+
+    // Tab A claims, is left before the wallet opens, and its cleanup runs at once: the record goes.
+    expect(await claimSend(tabA, p.factory, mine, T)).toEqual({ claimed: true });
+    await releaseSend(tabA, p.factory, mine);
+    expect(pendingSend(tabB, p.factory, T)).toBeNull();
+
+    // Tab A claims again, but this time its cleanup is held up (a frozen background tab) until the claim has expired
+    // and tab B has recorded a send of its own. The late cleanup must leave tab B's record alone.
+    expect(await claimSend(tabA, p.factory, mine, T)).toEqual({ claimed: true });
+    const theirs = until + 1 + SEND_VALID_SECONDS;
+    expect(await claimSend(tabB, p.factory, theirs, until + 1)).toEqual({ claimed: true });
+    await releaseSend(tabA, p.factory, mine);
+    expect(pendingSend(tabB, p.factory, until + 2)).toEqual({ until: theirs + SEND_EXPIRY_MARGIN_SECONDS, expired: false });
+
+    // Tab B's own release, with its own validUntil, does remove it. Junk in the entry is left for pendingSend to ignore.
+    await releaseSend(tabB, p.factory, theirs);
+    expect(pendingSend(tabB, p.factory, until + 2)).toBeNull();
+    expect(pendingSend(safeSendStore(() => shared), p.factory, until + 2)).toBeNull();
+    expect(shared.data.size).toBe(0);
+    shared.setItem(`factory-deploy:pending-send:${p.factory.toRawString()}`, 'not json');
+    await releaseSend(tabA, p.factory, mine);
+    expect(shared.data.size).toBe(1);
   });
 });
 

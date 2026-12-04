@@ -10,6 +10,7 @@ import {
   MIN_DEPLOYER_BALANCE,
   pendingSend,
   planFactoryDeploy,
+  releaseSend,
   safeSendStore,
   SEND_VALID_SECONDS,
   sendSurvivesReload,
@@ -48,6 +49,8 @@ const browserLocks = (): SendLocks | undefined => {
   return locks ? { request: (name, run) => locks.request(name, run) } : undefined;
 };
 const nowSeconds = () => Math.floor(Date.now() / 1000);
+/** "Do not send again", with the "do not reload" warning whenever a reload would lose the record of that send. */
+const lateFor = (plan: FactoryPlan, until: number): State => ({ kind: 'late', plan, until, unsaved: !sendSurvivesReload(sends, plan.factory) });
 const clock = (seconds: number) => new Date(seconds * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -103,7 +106,7 @@ export function DeployFactory() {
         // A send that was asked for and neither refused nor seen on-chain may still arrive: verify only, no second send.
         const pending = pendingSend(sends, plan.factory, nowSeconds());
         if (pending && !pending.expired) {
-          show({ kind: 'late', plan, until: pending.until });
+          show(lateFor(plan, pending.until));
           return;
         }
         if (pending) forgetSend(sends, plan.factory);
@@ -147,7 +150,7 @@ export function DeployFactory() {
       try {
         const pending = pendingSend(sends, plan.factory, nowSeconds());
         if (pending && !pending.expired) {
-          show({ kind: 'late', plan, until: pending.until });
+          show(lateFor(plan, pending.until));
           return;
         }
         if ((await confirmBeforeSend(reader, PINNED, plan)) === 'deployed') {
@@ -163,19 +166,26 @@ export function DeployFactory() {
       // Remembered before the wallet opens: the page may be reloaded while the wallet app is in front. The checks
       // above took about ten seconds, so the look for an unresolved send is repeated here, in one step with the
       // record that every tab shares: a second tab that was also on "ready" gets "Do not send again", not a wallet.
-      const claim = await claimSend(sends, plan.factory, validUntil, nowSeconds(), browserLocks());
+      let claim: Awaited<ReturnType<typeof claimSend>>;
+      try {
+        claim = await claimSend(sends, plan.factory, validUntil, nowSeconds(), browserLocks());
+      } catch (err) {
+        show({ kind: 'error', message: `${errorText(err)} Nothing was sent.` });
+        return;
+      }
       if (!claim.claimed) {
-        show({ kind: 'late', plan, until: claim.until });
+        show(lateFor(plan, claim.until));
         return;
       }
       if (turn.current !== mine) {
-        // The page was left while the claim was taken: nothing was asked of the wallet, so nothing is unresolved.
-        forgetSend(sends, plan.factory);
+        // The page was left while the claim was taken: nothing was asked of the wallet, so this claim is given up.
+        // Only this claim: a record another tab has written since is not touched.
+        void releaseSend(sends, plan.factory, validUntil, browserLocks()).catch(() => undefined);
         return;
       }
       // Storage closed or full: the record lives only in this page view, and a reload would offer the deploy again.
       const unsaved = !sendSurvivesReload(sends, plan.factory);
-      const late: State = { kind: 'late', plan, until: pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil, unsaved };
+      const late = lateFor(plan, pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil);
       show({ kind: 'approve', plan, unsaved });
       try {
         await tonConnectUI.sendTransaction({
@@ -187,7 +197,7 @@ export function DeployFactory() {
         // Only a refusal in the wallet proves nothing was sent. After any other failure the transaction may still
         // have gone out, so the page offers a check, not a second send.
         if (err instanceof UserRejectsError) {
-          forgetSend(sends, plan.factory);
+          await releaseSend(sends, plan.factory, validUntil, browserLocks()).catch(() => undefined);
           show({ ...ready, note: 'You declined it in the wallet, so nothing was sent. You can try again.' });
         } else show(late);
         return;

@@ -219,6 +219,6 @@ will need again). Found and left for the founder: #34 (no rate limit in front of
 readable and in every environment), #36 (actions and the Vercel CLI are not pinned), #37 (PR #19 has had no CI run;
 PR #20 offers the merge). Review threads: all 52 were listed with their state and the 8 unresolved ones read in full; the four still open on
 PRs #16 and #17 were already fixed by 124ade7 and the one on `api/_lib/quota.ts` by e623b19; the other three are #33. Dependabot PR #18 (react-router 7.18.7, cross-spawn 7.1.2)
-is green and unmerged. On this branch: lint 0 errors, 264 app tests, build, bundle clean. Not done: a test inside
+is green and unmerged. On this branch, after the review follow-up on PR #21: lint 0 errors, 266 app tests, build, bundle clean. Not done: a test inside
 Telegram or with a real wallet, a load test (only two bursts of 30 and 40 requests were sent), and an independent
 audit of the contracts (SECURITY #12 stays open).
