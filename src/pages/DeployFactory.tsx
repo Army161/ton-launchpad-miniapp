@@ -25,13 +25,13 @@ import styles from './DeployFactory.module.css';
 
 type State =
   | { kind: 'idle' }
-  | { kind: 'checking'; beforeSend?: boolean }
+  | { kind: 'checking'; beforeSend?: boolean; unsaved?: boolean }
   | { kind: 'ready'; plan: FactoryPlan; source: string; balance: bigint; note?: string }
   | { kind: 'approve'; plan: FactoryPlan; unsaved?: boolean }
   | { kind: 'waiting'; plan: FactoryPlan; unsaved?: boolean }
   | { kind: 'late'; plan: FactoryPlan; until: number; unsaved?: boolean }
   | { kind: 'done'; plan: FactoryPlan; launches: bigint }
-  | { kind: 'error'; message: string };
+  | { kind: 'error'; message: string; unsaved?: boolean };
 
 const POLL_MS = 4000;
 const POLLS = 45;
@@ -48,6 +48,11 @@ const browserLocks = (): SendLocks | undefined => {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
   return locks ? { request: (name, run) => locks.request(name, run) } : undefined;
 };
+/**
+ * True while this page view has an unresolved send that a reload would forget (storage closed or full). Kept beside
+ * `sends`, whose memory has the same lifetime, so that a check and an error can carry the warning too.
+ */
+let unsavedPending = false;
 const nowSeconds = () => Math.floor(Date.now() / 1000);
 /** "Do not send again", with the "do not reload" warning whenever a reload would lose the record of that send. */
 const lateFor = (plan: FactoryPlan, until: number): State => ({ kind: 'late', plan, until, unsaved: !sendSurvivesReload(sends, plan.factory) });
@@ -77,6 +82,7 @@ export function DeployFactory() {
     async (plan: FactoryPlan): Promise<State> => {
       // Called only once the factory is on-chain: whatever was sent is resolved.
       forgetSend(sends, plan.factory);
+      unsavedPending = false;
       const info = await reader.factoryInfo(plan.factory);
       const problem = factoryInfoProblem(info, plan);
       return problem ? { kind: 'error', message: `${problem} Do not use this factory; send this message to Claude.` } : { kind: 'done', plan, launches: info.launchCount };
@@ -90,7 +96,7 @@ export function DeployFactory() {
       const show = (next: State) => {
         if (turn.current === mine) setState(next);
       };
-      show({ kind: 'checking' });
+      show({ kind: 'checking', unsaved: unsavedPending });
       try {
         const dex = await checkMainnetDex(reader, PINNED);
         const plan = await planFactoryDeploy({
@@ -110,6 +116,8 @@ export function DeployFactory() {
           return;
         }
         if (pending) forgetSend(sends, plan.factory);
+        // No unresolved send is left for this factory: nothing a reload could forget.
+        unsavedPending = false;
         show({
           kind: 'ready',
           plan,
@@ -118,7 +126,7 @@ export function DeployFactory() {
           note: pending ? 'The earlier request expired without reaching the network, so you can send again.' : undefined,
         });
       } catch (err) {
-        show({ kind: 'error', message: errorText(err) });
+        show({ kind: 'error', message: errorText(err), unsaved: unsavedPending });
       }
     },
     [reader, verify],
@@ -185,6 +193,7 @@ export function DeployFactory() {
       }
       // Storage closed or full: the record lives only in this page view, and a reload would offer the deploy again.
       const unsaved = !sendSurvivesReload(sends, plan.factory);
+      unsavedPending = unsaved;
       const late = lateFor(plan, pendingSend(sends, plan.factory, nowSeconds())?.until ?? validUntil);
       show({ kind: 'approve', plan, unsaved });
       try {
@@ -198,6 +207,7 @@ export function DeployFactory() {
         // have gone out, so the page offers a check, not a second send.
         if (err instanceof UserRejectsError) {
           await releaseSend(sends, plan.factory, validUntil, browserLocks()).catch(() => undefined);
+          unsavedPending = false;
           show({ ...ready, note: 'You declined it in the wallet, so nothing was sent. You can try again.' });
         } else show(late);
         return;
@@ -313,7 +323,8 @@ export function DeployFactory() {
         </>
       )}
 
-      {(state.kind === 'approve' || state.kind === 'waiting' || state.kind === 'late') && state.unsaved && (
+      {(state.kind === 'approve' || state.kind === 'waiting' || state.kind === 'late' || state.kind === 'checking' || state.kind === 'error') &&
+        state.unsaved && (
         <p className={styles.warn}>
           This browser could not save a note of your request. Do not reload or close this page until it shows the result: after a reload it would
           offer the deploy again while the first one may still arrive.
