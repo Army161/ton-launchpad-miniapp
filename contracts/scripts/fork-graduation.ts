@@ -10,6 +10,9 @@
  *
  *   npm run rehearse:fork [-- --router <mainnet v2 router>]
  *
+ * Steps 7-9 then run the QRECON burner (ADR-015) against the new pool: wallet
+ * discovery, a 1 TON swap through the real router, and the burn.
+ *
  * Uses the rehearsal build (graduation target REHEARSAL_TARGET_TON, default 1.5).
  * Optional: STON_ROUTER_ADDRESS (otherwise the STON.fi API picks a mainnet
  * constant-product v2 router with pool creation enabled), TON_V4_ENDPOINT
@@ -22,6 +25,7 @@ import { JettonMaster, TonClient4 } from '@ton/ton';
 import { StonApiClient } from '@ston-fi/api';
 import * as fs from 'fs';
 import * as path from 'path';
+import { QreconBurner } from '../build/Burn_QreconBurner';
 import { resolveDex } from './lib/dex';
 import { loadEnvFileArg } from './lib/env';
 import { client as tonClient } from './lib/wallet';
@@ -245,7 +249,31 @@ async function main() {
     const ok = burned > 0n && burned * 100n >= lpData.totalSupply * 99n;
     console.log(`6. Zero-address LP wallet ${zeroLp.toString()} holds ${burned} of ${lpData.totalSupply} LP: ${ok ? 'PASS' : 'FAIL'}`);
     if (!ok) process.exit(1);
-    console.log('PASS: graduation creates the STON.fi pool on the real mainnet router code and burns the LP.');
+
+    // 7-9. QRECON buy-and-burn (ADR-015) on the pool just created: the burner
+    // buys this token through the real router with a pTON swap, then burns it.
+    const burner = chain.openContract(await QreconBurner.fromInit(deployer.address, { $$type: 'DexConfig', router, ptonWallet }));
+    r = await deployer.send({ to: burner.address, value: toNano('3'), init: burner.init, bounce: false });
+    r = await burner.send(deployer.getSender(), { value: toNano('0.1') }, { $$type: 'SetBurnToken', queryId: 0n, minter: jetton.address });
+    const binfo = await burner.getGetBurnerInfo();
+    if (!binfo.selfWallet || !binfo.routerWallet?.equals(routerJettonWallet)) fail('7. Burner wallet discovery', r);
+    console.log('7. Burner deployed, minter confirmed its wallet and the router\'s: PASS');
+
+    const supplyBefore = (await jetton.getGetCurveState()).totalSupply;
+    r = await burner.send(deployer.getSender(), { value: toNano('0.05') }, { $$type: 'Buyback', queryId: 0n, route: 1n, tonAmount: toNano('1'), minOut: 1n });
+    const burnerWallet = binfo.selfWallet!;
+    const walletState = (await chain.getContract(burnerWallet)).accountState;
+    const held = walletState?.type === 'active'
+        ? (await (await chain.getContract(burnerWallet)).get('get_wallet_data')).stackReader.readBigNumber()
+        : 0n;
+    if (held <= 0n) fail('8. Buyback through the STON.fi pool', r);
+    console.log(`8. Burner swapped 1 TON for ${held} token units on the real router: PASS`);
+
+    r = await burner.send(deployer.getSender(), { value: toNano('0.1') }, { $$type: 'BurnHeld', queryId: 0n, amount: held });
+    const supplyAfter = (await jetton.getGetCurveState()).totalSupply;
+    if (supplyAfter !== supplyBefore - held) fail(`9. Burn (supply ${supplyBefore} -> ${supplyAfter})`, r);
+    console.log(`9. Burned ${held}; total supply ${supplyBefore} -> ${supplyAfter}: PASS`);
+    console.log('PASS: graduation creates the STON.fi pool on the real mainnet router code and burns the LP; the QRECON burner buys through that pool and burns.');
 }
 
 if (require.main === module) {

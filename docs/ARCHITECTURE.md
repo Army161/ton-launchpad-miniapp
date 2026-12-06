@@ -13,6 +13,8 @@ Telegram ──► Mini App (Vite/React, Vercel static) ──TON Connect──�
 | `LaunchpadFactory` | Receives `CreateToken`, deploys a `LaunchpadJetton` at `initOf(factory, creator, salt)` and sends it `JettonSetup` with the treasury and liquidity manager fixed at factory deploy. Holds no user funds. |
 | `LaunchpadJetton` | TEP-74 jetton minter **and** bonding curve. Buys mint to the buyer's wallet; sells arrive as burn notifications from the seller's own wallet. Keeps the TON reserve (`realTonRaised`) locked with `nativeReserve` on every trade. Pays fees on every trade. Graduates at 1,500 TON and, in the same buy, moves the liquidity to STON.fi once (ADR-014); `Migrate` is the fallback. |
 | `JettonWallet` | Standard TEP-74 wallet. Forwards the burn custom payload so the curve can read the seller's minimum TON. |
+| `PlatformFeeSplitter` | (`qrecon_burn.tact`, ADR-015, next factory) The factory's treasury. Collects every platform fee and launch fee; `FlushFees` (anyone, ≥ 5 TON waiting) pays 50% to the `QreconBurner` and 50% to the platform wallet. No owner, no setter, no withdraw. |
+| `QreconBurner` | (`qrecon_burn.tact`, ADR-015) Holds the burn budget. The keeper names QRECON once (`SetBurnToken`, fixed after the minter's TEP-89 answer) and sends `Buyback` (1–25 TON, `minOut` > 0) to the QRECON curve or, after QRECON graduates, as a STON.fi v2 pTON swap. Anyone sends `BurnHeld` to burn what it holds. Its TON can go nowhere else. |
 
 ### Messages
 
@@ -24,9 +26,14 @@ Telegram ──► Mini App (Vite/React, Vercel static) ──TON Connect──�
 | `0x595f07bc` | TEP-74 `burn` with custom payload `SELL(0x53454c4c) minTonOut:coins` | trader → own jetton wallet; value ≥ 0.07 TON |
 | `0x4c500004` | `Migrate{queryId}` | anyone → graduated jetton (fallback; first-factory tokens only need it) |
 | `0x4c500005` | `FactoryWithdraw` | factory owner → factory (recovers TON from bounced deploys only) |
+| `0x51420001` | `FlushFees{queryId}` | anyone → fee splitter; value ≥ 0.05 TON, unused part returned |
+| `0x51420002` | `SetBurnToken{queryId, minter}` | keeper → burner; value ≥ 0.1 TON; refused once the minter confirmed the burner's wallet |
+| `0x51420003` | `Buyback{queryId, route, tonAmount, minOut}` | keeper → burner; route 0 = launchpad `Buy` on the QRECON curve, 1 = STON.fi swap |
+| `0x51420004` | `BurnHeld{queryId, amount}` | anyone → burner; value ≥ 0.1 TON; TEP-74 burn from the burner's QRECON wallet |
 
 Events are emitted as external messages: `TokenLaunched`, `TradeEvent`, `ReferralPaidEvent`, `GraduatedEvent`,
-`MigratedEvent`.
+`MigratedEvent`. The burn contracts emit `FeesFlushedEvent`, `BurnTokenSetEvent`, `BuybackEvent` and
+`BurnRequestedEvent`.
 
 ### Curve maths
 

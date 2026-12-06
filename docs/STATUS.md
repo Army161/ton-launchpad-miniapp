@@ -18,6 +18,15 @@ carries `SendBounceIfActionFail` (an unpayable buy bounces the buyer's TON back)
 first-factory tokens after a switch. The fork rehearsal ran on 8405e53; the later contract change only adds that send
 flag, and the fork should be re-run once before the new factory is deployed.
 
+**2026-12-06, contract audit and QRECON buy-and-burn (not merged, not deployed).** Audit of the curve, the factory
+and STON.fi graduation: no critical or high findings; the live factory and TEST1 run exactly this repository's build
+(SECURITY #31 to #36, report https://claude.ai/artifact/LBMKiAiazYYfMCSPTEnAcq). The founder chose to fund a QRECON
+buy-and-burn with half of platform income (ADR-015): the next factory's treasury is a `PlatformFeeSplitter` that pays
+50% to a `QreconBurner`, which buys QRECON on its curve or on STON.fi and burns it. Built and sandbox-tested on a branch
+stacked on PR #19 (burn suite 14/14); the swap through the real STON.fi router (fork steps 7 to 9) still has to run on
+the founder's PC. Waiting on the founder: the creator first-buy cap (#32), a multisig or rescue contract as liquidity
+manager (#33), a lawyer's read of the burn (#39), the Patrol threshold, and later the go for a new factory deploy.
+
 ## Gates
 
 | Gate | Status | Evidence |
@@ -83,6 +92,10 @@ flag, and the fork should be re-run once before the new factory is deployed.
 | Old test images in Blob | P3 | nothing deletes `selftest/` or unused `generated/` and `uploads/` files; about 50 kB per generated image against a 1 GB store |
 | Bundle size (1.05 MB, mostly TON libraries) | P2 | code-split the trading pages |
 | Independent contract audit | P1 before real volume | SECURITY #12 |
+| QRECON burn on the real STON.fi router | P0 before the next factory | ADR-015: run `npm run rehearse:fork` steps 7 to 9 on the founder's PC and record the result in VERIFICATION |
+| Deploy page or script for the fee splitter and burner | P0 before the next factory | ADR-015, `docs/EXECUTION.md` "QRECON buy-and-burn": TON Connect, same pattern as `/deploy-factory` |
+| Publish the source on TON Verifier | P1 | SECURITY #31: needs a transaction from the founder's wallet; do it with the next factory |
+| Patrol pass for QRECON holders | P2 | outline in the 2026-12-06 audit report: TON Connect `ton_proof`, balance read by the launchpad API, a 24-hour signed pass the qrecon node checks with a public key; threshold is the founder's decision |
 | Prove on-chain STON.fi graduation on testnet | P0 | ADR-009 built and sandbox-tested; needs a real pool with LP at the zero address |
 | Short referral deep links (`startapp`, 64-char limit) | P1 | contract side done (ADR-008); needs launch id + referral code mapping in the API and the Buy page reading `start_param` |
 

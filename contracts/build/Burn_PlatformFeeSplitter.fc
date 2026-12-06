@@ -1,0 +1,480 @@
+#pragma version =0.4.6;
+#pragma allow-post-modification;
+#pragma compute-asm-ltr;
+
+;; Burn_PlatformFeeSplitter.headers.fc
+;;
+;; Header files for PlatformFeeSplitter
+;; NOTE: declarations are sorted for optimal order
+;;
+
+;; __tact_context_get
+(int, slice, int, slice) __tact_context_get() inline;
+
+;; $JettonExcesses$_store
+builder $JettonExcesses$_store(builder build_0, (int) v) inline;
+
+;; $JettonExcesses$_store_cell
+cell $JettonExcesses$_store_cell((int) v, builder b) inline;
+
+;; $FeesFlushedEvent$_store
+builder $FeesFlushedEvent$_store(builder build_0, (int, int, int) v) inline;
+
+;; $FeesFlushedEvent$_store_cell
+cell $FeesFlushedEvent$_store_cell((int, int, int) v, builder b) inline;
+
+;; $PlatformFeeSplitter$_store
+builder $PlatformFeeSplitter$_store(builder build_0, (slice, slice, int, int) v) inline;
+
+;; $PlatformFeeSplitter$_load
+(slice, ((slice, slice, int, int))) $PlatformFeeSplitter$_load(slice sc_0) inline;
+
+;; $SplitterInfo$_to_external
+(slice, slice, int, int, int, int, int) $SplitterInfo$_to_external(((slice, slice, int, int, int, int, int)) v) inline;
+
+;; $PlatformFeeSplitter$init$_load
+(slice, ((slice, slice))) $PlatformFeeSplitter$init$_load(slice sc_0) inline;
+
+;; $PlatformFeeSplitter$_contract_init
+(slice, slice, int, int) $PlatformFeeSplitter$_contract_init(slice $burner, slice $platform) impure inline;
+
+;; $PlatformFeeSplitter$_contract_load
+(slice, slice, int, int) $PlatformFeeSplitter$_contract_load() impure inline;
+
+;; $PlatformFeeSplitter$_contract_store
+() $PlatformFeeSplitter$_contract_store((slice, slice, int, int) v) impure inline;
+
+;; $global_emit
+() $global_emit(cell $body) impure inline;
+
+;; $SplitterInfo$_constructor_burner_platform_burnBps_minFlush_pending_totalToBurner_totalToPlatform
+((slice, slice, int, int, int, int, int)) $SplitterInfo$_constructor_burner_platform_burnBps_minFlush_pending_totalToBurner_totalToPlatform(slice $burner, slice $platform, int $burnBps, int $minFlush, int $pending, int $totalToBurner, int $totalToPlatform) inline;
+
+;; $PlatformFeeSplitter$_fun_get_splitter_info
+((slice, slice, int, int), (slice, slice, int, int, int, int, int)) $PlatformFeeSplitter$_fun_get_splitter_info((slice, slice, int, int) $self) impure inline_ref;
+
+;; $FeesFlushedEvent$_constructor_queryId_burnShare_platformShare
+((int, int, int)) $FeesFlushedEvent$_constructor_queryId_burnShare_platformShare(int $queryId, int $burnShare, int $platformShare) inline;
+
+;; $SendParameters$_constructor_to_value_mode_bounce_body
+((int, cell, cell, cell, int, slice, int)) $SendParameters$_constructor_to_value_mode_bounce_body(slice $to, int $value, int $mode, int $bounce, cell $body) inline;
+
+;; $JettonExcesses$_constructor_queryId
+((int)) $JettonExcesses$_constructor_queryId(int $queryId) inline;
+
+
+;; Burn_PlatformFeeSplitter.stdlib.fc
+global (int, slice, int, slice) __tact_context;
+global slice __tact_context_sender;
+global cell __tact_child_contract_codes;
+global int __tact_randomized;
+
+(int, slice, int, slice) __tact_context_get() inline {
+    return __tact_context;
+}
+
+builder $global_beginCell() impure asm """
+    NEWC
+""";
+
+int $global_max(int $x, int $y) impure asm """
+    MAX
+""";
+
+int $global_myBalance() impure asm """
+    BALANCE FIRST
+""";
+
+() $global_nativeReserve(int $amount, int $mode) impure asm """
+    RAWRESERVE
+""";
+
+() $global_send((int, cell, cell, cell, int, slice, int) $params) impure asm """
+    NEWC
+    b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+    1 STI               // store `bounce`
+    b{000} STSLICECONST // store bounced = false and src = addr_none
+    STSLICE             // store `to`
+    SWAP
+    STGRAMS             // store `value`
+    105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+    STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+    // → Stack state
+    // s0: Builder
+    // s1: `data`
+    // s2: `code`
+    // s3: `body`
+    // s4: `mode`
+
+    // Group 2: Placing the Builder after code and data, then checking those for nullability
+    s2 XCHG0
+    DUP2
+    ISNULL
+    SWAP
+    ISNULL
+    AND
+    // → Stack state
+    // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+    // s1: `code`
+    // s2: `data`
+    // s3: Builder
+    // s4: `body`
+    // s5: `mode`
+
+    // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+    <{
+        DROP2 // drop `data` and `code`, since either of those is null
+        b{0} STSLICECONST
+    }> PUSHCONT
+
+    // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+    <{
+        // _ split_depth:(Maybe (## 5))
+        //   special:(Maybe TickTock)
+        //   code:(Maybe ^Cell)
+        //   data:(Maybe ^Cell)
+        //   library:(Maybe ^Cell)
+        // = StateInit;
+        ROT                // place message Builder on top
+        b{10} STSLICECONST // store Maybe = true, Either = false
+        // Start composing inlined StateInit
+        b{00} STSLICECONST // store split_depth and special first
+        STDICT             // store code
+        STDICT             // store data
+        b{0} STSLICECONST  // store library
+    }> PUSHCONT
+
+    // Group 3: IFELSE that does the branching shown above
+    IFELSE
+    // → Stack state
+    // s0: Builder
+    // s1: null or StateInit
+    // s2: `body`
+    // s3: `mode`
+
+    // Group 4: Finalizing the message
+    STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+    ENDC
+    // → Stack state
+    // s0: Cell
+    // s1: `mode`
+
+    // Group 5: Sending the message, with `mode` on top
+    SWAP
+    SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+""";
+
+() $global_sendRawMessage(cell $msg, int $mode) impure asm """
+    SENDRAWMSG
+""";
+
+cell $Builder$_fun_endCell(builder $self) impure asm """
+    ENDC
+""";
+
+builder $Builder$_fun_storeRef(cell $cell, builder $self) impure asm """
+    STREF
+""";
+
+() $global_emit(cell $body) impure inline {
+    cell $c = $Builder$_fun_endCell($Builder$_fun_storeRef($body, store_uint($global_beginCell(), 15211807202738752817960438464513, 104)));
+    $global_sendRawMessage($c, 0);
+}
+
+;; Burn_PlatformFeeSplitter.constants.fc
+;; Cell mkFGTiZf6QFWVCb2Q4CObeT48WmWyZrVNsoZELXOnck=
+cell __gen_cell_cell_9a41464e265fe901565426f643808e6de4f8f16996c99ad536ca1910b5ce9dc9() asm """
+    B{b5ee9c7241010101001700002a00000000515245434f4e206275726e207368617265ca52af8c} B>boc PUSHREF
+""";
+
+;; Cell mDIF7+h84cpm8BRLig74F6nCPnIBCZs+r0Sqa+luNOA=
+cell __gen_cell_cell_983205efe87ce1ca66f0144b8a0ef817a9c23e7201099b3eaf44aa6be96e34e0() asm """
+    B{b5ee9c7241010101001400002400000000506c6174666f726d207368617265edcd5d2b} B>boc PUSHREF
+""";
+
+;; Burn_PlatformFeeSplitter.storage.fc
+;;
+;; Type: SendParameters
+;; TLB: _ mode:int257 body:Maybe ^cell code:Maybe ^cell data:Maybe ^cell value:int257 to:address bounce:bool = SendParameters
+;;
+
+((int, cell, cell, cell, int, slice, int)) $SendParameters$_constructor_to_value_mode_bounce_body(slice $to, int $value, int $mode, int $bounce, cell $body) inline {
+    return ($mode, $body, null(), null(), $value, $to, $bounce);
+}
+
+;;
+;; Type: JettonExcesses
+;; Header: 0xd53276db
+;; TLB: jetton_excesses#d53276db queryId:uint64 = JettonExcesses
+;;
+
+builder $JettonExcesses$_store(builder build_0, (int) v) inline {
+    var (v'queryId) = v;
+    build_0 = store_uint(build_0, 3576854235, 32);
+    build_0 = build_0.store_uint(v'queryId, 64);
+    return build_0;
+}
+
+cell $JettonExcesses$_store_cell((int) v, builder b) inline {
+    return $JettonExcesses$_store(b, v).end_cell();
+}
+
+((int)) $JettonExcesses$_constructor_queryId(int $queryId) inline {
+    return ($queryId);
+}
+
+;;
+;; Type: FeesFlushedEvent
+;; Header: 0x51420101
+;; TLB: fees_flushed_event#51420101 queryId:uint64 burnShare:coins platformShare:coins = FeesFlushedEvent
+;;
+
+builder $FeesFlushedEvent$_store(builder build_0, (int, int, int) v) inline {
+    var (v'queryId, v'burnShare, v'platformShare) = v;
+    build_0 = store_uint(build_0, 1363280129, 32);
+    build_0 = build_0.store_uint(v'queryId, 64);
+    build_0 = build_0.store_varuint16(v'burnShare);
+    build_0 = build_0.store_varuint16(v'platformShare);
+    return build_0;
+}
+
+cell $FeesFlushedEvent$_store_cell((int, int, int) v, builder b) inline {
+    return $FeesFlushedEvent$_store(b, v).end_cell();
+}
+
+((int, int, int)) $FeesFlushedEvent$_constructor_queryId_burnShare_platformShare(int $queryId, int $burnShare, int $platformShare) inline {
+    return ($queryId, $burnShare, $platformShare);
+}
+
+;;
+;; Type: SplitterInfo
+;; TLB: _ burner:address platform:address burnBps:int257 minFlush:coins pending:coins totalToBurner:coins totalToPlatform:coins = SplitterInfo
+;;
+
+(slice, slice, int, int, int, int, int) $SplitterInfo$_to_external(((slice, slice, int, int, int, int, int)) v) inline {
+    var (v'burner, v'platform, v'burnBps, v'minFlush, v'pending, v'totalToBurner, v'totalToPlatform) = v; 
+    return (v'burner, v'platform, v'burnBps, v'minFlush, v'pending, v'totalToBurner, v'totalToPlatform);
+}
+
+((slice, slice, int, int, int, int, int)) $SplitterInfo$_constructor_burner_platform_burnBps_minFlush_pending_totalToBurner_totalToPlatform(slice $burner, slice $platform, int $burnBps, int $minFlush, int $pending, int $totalToBurner, int $totalToPlatform) inline {
+    return ($burner, $platform, $burnBps, $minFlush, $pending, $totalToBurner, $totalToPlatform);
+}
+
+;;
+;; Type: PlatformFeeSplitter
+;; TLB: _ burner:address platform:address totalToBurner:coins totalToPlatform:coins = PlatformFeeSplitter
+;;
+
+builder $PlatformFeeSplitter$_store(builder build_0, (slice, slice, int, int) v) inline {
+    var (v'burner, v'platform, v'totalToBurner, v'totalToPlatform) = v;
+    build_0 = build_0.store_slice(v'burner);
+    build_0 = build_0.store_slice(v'platform);
+    build_0 = build_0.store_varuint16(v'totalToBurner);
+    build_0 = build_0.store_varuint16(v'totalToPlatform);
+    return build_0;
+}
+
+(slice, ((slice, slice, int, int))) $PlatformFeeSplitter$_load(slice sc_0) inline {
+    var v'burner = sc_0~load_msg_addr();
+    var v'platform = sc_0~load_msg_addr();
+    var v'totalToBurner = sc_0~load_varuint16();
+    var v'totalToPlatform = sc_0~load_varuint16();
+    return (sc_0, (v'burner, v'platform, v'totalToBurner, v'totalToPlatform));
+}
+
+(slice, ((slice, slice))) $PlatformFeeSplitter$init$_load(slice sc_0) inline {
+    var v'burner = sc_0~load_msg_addr();
+    var v'platform = sc_0~load_msg_addr();
+    return (sc_0, (v'burner, v'platform));
+}
+
+(slice, slice, int, int) $PlatformFeeSplitter$_contract_load() impure inline {
+    slice $sc = get_data().begin_parse();
+    int $loaded = $sc~load_int(1);
+    if ($loaded) {
+        return $sc~$PlatformFeeSplitter$_load();
+    }
+    else {
+        (slice $burner, slice $platform) = $sc~$PlatformFeeSplitter$init$_load();
+        $sc.end_parse();
+        return $PlatformFeeSplitter$_contract_init($burner, $platform);
+    }
+}
+
+() $PlatformFeeSplitter$_contract_store((slice, slice, int, int) v) impure inline {
+    builder b = begin_cell();
+    b = b.store_int(true, 1);
+    b = $PlatformFeeSplitter$_store(b, v);
+    set_data(b.end_cell());
+}
+
+;;
+;; Contract PlatformFeeSplitter functions
+;;
+
+(slice, slice, int, int) $PlatformFeeSplitter$_contract_init(slice $burner, slice $platform) impure inline {
+    var (($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform)) = (null(), null(), null(), null());
+    $self'burner = $burner;
+    $self'platform = $platform;
+    $self'totalToBurner = 0;
+    $self'totalToPlatform = 0;
+    return ($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform);
+}
+
+((slice, slice, int, int), (slice, slice, int, int, int, int, int)) $PlatformFeeSplitter$_fun_get_splitter_info((slice, slice, int, int) $self) impure inline_ref {
+    var (($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform)) = $self;
+    var $fresh$ret_36 = $SplitterInfo$_constructor_burner_platform_burnBps_minFlush_pending_totalToBurner_totalToPlatform($self'burner, $self'platform, 5000, 5000000000, $global_max(0, ($global_myBalance() - 50000000)), $self'totalToBurner, $self'totalToPlatform);
+    return (($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform), $fresh$ret_36);
+}
+
+;;
+;; Get methods of a Contract PlatformFeeSplitter
+;;
+
+_ %get_splitter_info() method_id(95217) {
+    var self = $PlatformFeeSplitter$_contract_load();
+    var res = self~$PlatformFeeSplitter$_fun_get_splitter_info();
+    return $SplitterInfo$_to_external(res);
+}
+
+;;
+;; Routing of a Contract PlatformFeeSplitter
+;;
+
+;; message opcode reader utility: binary receivers and empty fallback receiver
+;; Returns 32 bit message opcode, or returns immediately if the message is shorter than 32 bits
+(slice, int) ~load_opcode_internal(slice s) asm( -> 1 0) "32 LDUQ IFNOTRET";
+
+() recv_internal(int msg_value, cell in_msg_cell, slice in_msg) impure {
+    
+    ;; Context
+    var cs = in_msg_cell.begin_parse();
+    cs~skip_bits(2);
+    var msg_bounceable = cs~load_int(1);
+    var msg_bounced = cs~load_int(1);
+    slice msg_sender_addr = cs~load_msg_addr();
+    __tact_context = (msg_bounceable, msg_sender_addr, msg_value, cs);
+    __tact_context_sender = msg_sender_addr;
+    
+    ;; Load contract data
+    var ($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform) = $PlatformFeeSplitter$_contract_load();
+    
+    ;; Handle bounced messages
+    if (msg_bounced) { return (); }
+    int op = 0;
+    int in_msg_length = slice_bits(in_msg);
+    if (in_msg_length >= 32) {
+        op = in_msg.preload_uint(32);
+    }
+    ;; Receive FlushFees message
+    if (op == 0x51420001) {
+        in_msg~skip_bits(32);
+        var $msg'queryId = in_msg~load_uint(64);
+        var ($ctx'bounceable, $ctx'sender, $ctx'value, $ctx'raw) = __tact_context_get();
+        throw_unless(30356, ($ctx'value >= 50000000));
+        int $pending = (($global_myBalance() - $ctx'value) - 50000000);
+        throw_unless(34430, ($pending >= 5000000000));
+        int $burnShare = (($pending * 5000) / 10000);
+        int $platformShare = ($pending - $burnShare);
+        $self'totalToBurner = ($self'totalToBurner + $burnShare);
+        $self'totalToPlatform = ($self'totalToPlatform + $platformShare);
+        $global_emit($FeesFlushedEvent$_store_cell($FeesFlushedEvent$_constructor_queryId_burnShare_platformShare($msg'queryId, $burnShare, $platformShare), begin_cell()));
+        $global_nativeReserve(50000000, 0);
+        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($self'burner, $burnShare, 17, false, __gen_cell_cell_9a41464e265fe901565426f643808e6de4f8f16996c99ad536ca1910b5ce9dc9()));
+        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($self'platform, $platformShare, 17, false, __gen_cell_cell_983205efe87ce1ca66f0144b8a0ef817a9c23e7201099b3eaf44aa6be96e34e0()));
+        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($ctx'sender, 0, 128, false, $JettonExcesses$_store_cell($JettonExcesses$_constructor_queryId($msg'queryId), begin_cell())));
+        $PlatformFeeSplitter$_contract_store(($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform));
+        return ();
+    }
+    
+    ;; Receive empty message
+    if ((op == 0) & (in_msg_length <= 32)) {
+        $PlatformFeeSplitter$_contract_store(($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform));
+        return ();
+    }
+    ;; Receiver fallback
+    $PlatformFeeSplitter$_contract_store(($self'burner, $self'platform, $self'totalToBurner, $self'totalToPlatform));
+}
+
+
+() __tact_selector_hack_asm() impure asm """
+@atend @ 1 {
+        execute current@ context@ current!
+        {
+            // The core idea of this function is to save gas by avoiding unnecessary dict jump, when recv_internal/recv_external is called
+            // We want to extract recv_internal/recv_external from the dict and select needed function
+            // not by jumping to the needed function by it's index, but by using usual IF statements.
+
+            }END> b> // Close previous builder, now we have a cell of previous code on top of the stack
+
+            <{ // Start of the new code builder
+                SETCP0
+                // Swap the new code builder with the previous code, now we have previous code on top of the stack
+                swap
+                // Transform cell to slice and load first ref from the previous code, now we have the dict on top of the stack
+                <s ref@
+
+                // Extract the recv_internal from the dict
+                dup 0 swap @procdictkeylen idict@ { "internal shortcut error" abort } ifnot
+                swap
+
+                // Delete the recv_internal from the dict
+                0 swap @procdictkeylen idict- drop
+                // Delete the recv_external from the dict (it's okay if it's not there)
+                -1 swap @procdictkeylen idict- drop
+                // Delete the __tact_selector_hack from the dict
+                65535 swap @procdictkeylen idict- drop
+
+                // Bring the code builder from the bottom of the stack
+                // because if recv_external extraction is optional, and the number of elements on the stack is not fixed
+                depth 1- roll
+                // Swap with the dict from which we extracted recv_internal and (maybe) recv_external
+                swap
+
+                // Check if the dict is empty
+                dup null?
+                // Store a copy of this flag in the bottom of the stack
+                dup depth 1- -roll
+                {
+                    // If the dict is empty, just drop it (it will be null if it's empty)
+                    drop
+                }
+                {
+                    // If the dict is not empty, prepare continuation to be stored in c3
+                    <{
+                        // Save this dict as first ref in this continuation, it will be pushed in runtime by DICTPUSHCONST
+                        swap @procdictkeylen DICTPUSHCONST
+                        // Jump to the needed function by it's index
+                        DICTIGETJMPZ
+                        // If such key is not found, throw 11 along with the key as an argument
+                        11 THROWARG
+                    }> PUSHCONT
+                    // Store the continuation in c3
+                    c3 POP
+                } cond
+
+                // Function id is on top of the (runtime) stack
+                DUP IFNOTJMP:<{
+                    // place recv_internal here
+                    DROP swap @addop
+                }>
+
+                // Bring back the flag, indicating if the dict is empty or not from the bottom of the stack
+                depth 1- roll
+                {
+                    // If the dict is empty, throw 11
+                    11 THROWARG
+                }
+                {
+                    // If the dict is not empty, jump to continuation from c3
+                    c3 PUSH JMPX
+                } cond
+            }> b>
+        } : }END>c
+        current@ context! current!
+    } does @atend !
+""";
+
+() __tact_selector_hack() method_id(65535) {
+    return __tact_selector_hack_asm();
+}

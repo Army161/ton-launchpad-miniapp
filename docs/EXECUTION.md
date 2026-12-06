@@ -133,6 +133,46 @@ MAINNET_GO_LIVE_APPROVED=yes npm run graduate -- mainnet <tokenAddress> --fallba
 MAINNET_GO_LIVE_APPROVED=yes npm run graduate -- mainnet --lock-lp --pool=<pool> --execute
 ```
 
+## QRECON buy-and-burn (ADR-015)
+
+Only with the **next** factory, and only after "MAINNET GO-LIVE APPROVED". The first mainnet factory keeps paying the
+plain treasury wallet; burning a share of that income is manual.
+
+Before anything is deployed, `npm run rehearse:fork` (founder's PC; the cloud sandbox cannot reach toncenter) must
+pass all nine steps on the final code: steps 7 to 9 run the burner against the real STON.fi router on a mainnet fork.
+
+**Deploy order** (each address depends on the one before it). No deploy script or page exists for the two burn
+contracts yet; build one on the `/deploy-factory` pattern (wallet app over TON Connect, ADR-011) before this runs.
+
+1. `QreconBurner(keeper, dex)`: keeper = the founder's wallet that will send buybacks; `dex` = the same router and
+   router pTON wallet the factory pins. About 0.2 TON.
+2. `PlatformFeeSplitter(burner, platform)`: platform = the platform's wallet (today `UQBNwH67…KyF3`). About 0.1 TON.
+3. The factory, with `treasury` = the splitter's address (liquidity manager: see SECURITY #33).
+4. Read `get_splitter_info` (burner, platform, `burnBps` 5000) and `get_burner_info` (keeper, router, pTON wallet)
+   and compare them with the plan before the factory's address goes into Vercel.
+
+**Name QRECON** (once its minter exists, on either factory):
+
+5. The keeper sends `SetBurnToken{minter}` with 0.1 TON.
+6. Read `get_burner_info`: `token` must be QRECON's minter (compare with the token page and tonviewer), and
+   `selfWallet` and `routerWallet` must be set. From then on the token cannot change. If `token` is wrong and
+   `selfWallet` is still empty, send `SetBurnToken` again; if `selfWallet` is set, the burner is fixed to that token
+   and a new burner, splitter and factory are needed (SECURITY #37). No buyback before this check.
+
+**Run it** (any wallet app that can send a body, or a small script with the generated wrappers in `contracts/build/`):
+
+- Flush: anyone sends `FlushFees` with 0.05 TON once `get_splitter_info().pending` is at least 5 TON. Half goes to
+  the burner, half to the platform wallet, the unused gas back to the sender.
+- Buyback: the keeper sends `Buyback{route, tonAmount, minOut}` with 0.05 TON. `tonAmount` is 1 to 25 TON from the
+  burner's budget. Route 0 while QRECON is on its curve (`minOut` from the token page's quote less 2% at most);
+  route 1 after QRECON graduated (`minOut` from a fresh STON.fi quote for the same amount, less 2% at most). A buy that
+  misses `minOut` comes back to the burner.
+- Burn: anyone sends `BurnHeld{amount}` with 0.1 TON once QRECON has graduated; QRECON's total supply drops by
+  `amount`. Before graduation QRECON's minter refuses it and the tokens stay with the burner. Burn what route 0 bought
+  right after QRECON graduates.
+- Record each flush, buyback and burn (transaction links and the supply before and after) in `docs/VERIFICATION.md`
+  or a public burn log before it is announced.
+
 ## Production checks (`/production-check`)
 
 ```bash
