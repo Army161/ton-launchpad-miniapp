@@ -204,3 +204,43 @@ anywhere: the curve was closed and the pool did not exist.
   API's address check and launches on the old factory would wait at the wrong address.
 - Proof: sandbox tests (exact legs, gas, slippage failure, bounce fallback) and the mainnet-fork rehearsal
   (`npm run rehearse:fork`), which now sends no `Migrate` and requires the pool and the burned LP after the buy alone.
+
+## ADR-015 Half of platform income buys and burns QRECON (fee splitter + burner)
+
+Decided by the founder on 2026-12-06 (decision card: "Half of platform income"), after the contract audit of the same
+day. Goal: tie QRECON to platform activity without changing the trade fee, the creator's 60% or the referrer's 20%.
+
+- **Where the money comes from.** The next factory is deployed with `treasury` = a `PlatformFeeSplitter` contract
+  (`contracts/contracts/qrecon_burn.tact`). Everything the platform earns arrives there: the 40% platform share of each
+  trade fee (20% on a referred buy), the 0.05 TON launch fee, and small DEX excesses. The curve, factory and wallet
+  code do not change (their build is byte-identical to PR #19's), so nothing in ADR-008, ADR-009, ADR-010 or ADR-014
+  is re-opened.
+- **The split.** `FlushFees`, which anyone may send with 0.05 TON once at least 5 TON is waiting, pays exactly 50%
+  (`SPLIT_BURN_BPS` = 5000) of the balance above a 0.05 TON storage buffer to the `QreconBurner` and the rest to the
+  platform wallet; the caller's unused gas goes back to them. Both payees and the ratio are fixed at deploy; there is
+  no owner, setter, withdraw or upgrade. That is 0.4% of a trade without a referrer and 0.2% of a referred buy.
+  Pooling first is deliberate: one STON.fi swap costs 0.2–0.3 TON of gas, more than the burn slice of most trades.
+- **The burner.** Holds the burn budget; no message can send its TON anywhere but the QRECON curve or the STON.fi
+  pool. The keeper (founder's wallet, fixed at deploy) names the QRECON minter once with `SetBurnToken`; the minter's
+  TEP-89 answers fix the burner's and the router's QRECON wallets, and from then on the token can never change. The
+  keeper then sends `Buyback{route, tonAmount, minOut}`:
+  - route 0 (QRECON still on its curve): a launchpad `Buy` with no referrer. The QRECON stays in the burner's wallet,
+    which nothing can transfer out, because the launchpad minter refuses plain burns before graduation. This also
+    moves QRECON toward its own graduation.
+  - route 1 (QRECON graduated): a STON.fi v2 swap through the router's pTON wallet, payload identical to
+    `@ston-fi/sdk` 2.7 `RouterV2_1.createSwapBody` (test-checked), receiver and refund = the burner, 10-minute
+    deadline. A swap STON.fi cannot fill is refunded to the burner.
+  - Limits: 1–25 TON per buyback (bounds price impact and what a sandwich bot can take), `minOut` > 0 required, only
+    from the budget above a 0.1 TON buffer. The keeper controls timing, size and slippage; once the token is fixed, never the destination.
+    Which minter `SetBurnToken` names is the one trusted choice, and it is public (SECURITY #37).
+- **The burn.** `BurnHeld{amount}` is permissionless: the caller pays the gas, the burner's wallet sends a TEP-74 burn
+  and QRECON's total supply goes down. Before QRECON graduates the minter refuses it and the tokens stay put.
+- **What it does not cover.** Tokens on the first mainnet factory keep paying the plain treasury wallet
+  (`UQBNwH67…KyF3`); burning a share of that income is manual. A new factory deploy, QRECON's launch and
+  `SetBurnToken` all need the founder's go; mainnet needs "MAINNET GO-LIVE APPROVED".
+- **Risks accepted.** The keeper is trusted for timing and slippage (a bad `minOut` buys at a bad price, it cannot
+  take funds). If the keeper wallet is lost, the budget stays in the burner (effectively burned TON). Revenue-funded
+  buybacks can be read as an investment promise in some jurisdictions; the audit report asks for a lawyer's read
+  before it is announced, and QRECON's metadata must not promise returns.
+- Proof: `contracts/tests/burn.spec.ts` (14 sandbox tests) and steps 7–9 of `npm run rehearse:fork` (swap through the
+  real mainnet router on a fork, then the burn), which must pass before the factory deploy.

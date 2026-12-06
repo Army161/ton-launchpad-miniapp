@@ -19,6 +19,7 @@ Telegram → Mini App → TON Connect → Create jetton → Bonding curve → Bu
 | Curve | constant product on virtual reserves: 30 TON / 1B tokens | LaunchpadJetton |
 | Graduation | when net TON raised ≥ 1,500 TON | LaunchpadJetton |
 | Initial creator buy | 0 or 0.01–100 TON | LaunchpadFactory |
+| QRECON buy-and-burn (next factory) | 50% of all platform income (0.4% of a non-referred trade, 0.2% of a referred buy, 0.025 TON per launch) buys QRECON and burns it; paid out of the platform share, nobody else's share changes | `PlatformFeeSplitter`, `QreconBurner`, ADR-015 |
 | Minimum trade | 0.01 TON | LaunchpadJetton |
 
 Rounding favours the pool: the fee rounds up (to the nanoton), tokens and TON paid out round down. This can only move

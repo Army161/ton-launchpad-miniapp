@@ -9,6 +9,15 @@
         "debug": false,
         "external": false
       }
+    },
+    {
+      "name": "Burn",
+      "path": "contracts/qrecon_burn.tact",
+      "output": "build",
+      "options": {
+        "debug": false,
+        "external": false
+      }
     }
   ]
 }
