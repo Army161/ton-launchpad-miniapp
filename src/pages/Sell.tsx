@@ -35,7 +35,8 @@ export function Sell() {
   const [amount, setAmount] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
   // A sell not yet seen on-chain is kept in storage and watched, so a reload or navigation does not lose it.
-  const { pending, track, dismiss } = usePendingTrades(id, address, 'sell', (t, l) => {
+  const { pending, track, dismiss } = usePendingTrades(id, address, (t, l) => {
+    if (t.kind !== 'sell') return apply(l); // a buy started elsewhere confirmed: just refresh
     const sold = l.balance !== null ? BigInt(t.startBalance) - l.balance : BigInt(t.amount);
     showToast(`Sold ${formatTokens(sold)} ${l.token.symbol || 'tokens'}. Your TON payout (about ${formatTon(BigInt(t.tonAmount))} TON) is on its way.`);
     setAmount('');
@@ -108,7 +109,7 @@ export function Sell() {
     return (
       <div className="page page--no-nav">
         <Link to={`/token/${token.id}`} className="btn-ghost"><IconBack /> Back</Link>
-        <p style={{ marginTop: 24 }} className="muted">This token reached its 1,500 TON goal. Curve trading is closed and its STON.fi pool is not open yet. Don't buy look-alike pools — wait until the pool is open.</p>
+        <p style={{ marginTop: 24 }} className="muted">This token reached its 1,500 TON goal. Curve trading is closed and its STON.fi pool is not open yet. Don't trade in look-alike pools — wait until it opens here.</p>
       </div>
     );
   }
@@ -183,7 +184,7 @@ export function Sell() {
           <span>
             {Date.now() - t.createdAt > STALE_AFTER_MS
               ? 'We could not see this trade on-chain. Check your wallet history.'
-              : "Your sell is still pending — we'll keep checking. Check your wallet before trying again."}
+              : `Your ${t.kind} is still pending — we'll keep checking. Check your wallet before trying again.`}
           </span>
           {Date.now() - t.createdAt > STALE_AFTER_MS && <button type="button" className="btn-ghost" onClick={() => dismiss(t.id)}>Dismiss</button>}
         </div>

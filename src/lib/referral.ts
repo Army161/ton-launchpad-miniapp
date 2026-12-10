@@ -71,9 +71,13 @@ export function inviteLink(address: string, appLink: string, origin: string): st
   const ref = parseReferral(address);
   if (!ref) return '';
   if (appLink) {
-    const url = new URL(appLink);
-    url.searchParams.set('startapp', `${START_PREFIX}${ref}`);
-    return url.toString();
+    try {
+      const url = new URL(appLink);
+      url.searchParams.set('startapp', `${START_PREFIX}${ref}`);
+      return url.toString();
+    } catch {
+      // A malformed VITE_TWA_RETURN_URL falls back to the web form below.
+    }
   }
   const url = new URL('/', origin);
   url.searchParams.set('ref', ref);

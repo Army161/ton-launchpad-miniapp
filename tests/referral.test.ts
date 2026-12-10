@@ -71,5 +71,7 @@ describe('referral', () => {
     expect(inviteLink(a, 'https://t.me/Bot/launch', 'https://x.test')).toBe(`https://t.me/Bot/launch?startapp=r_${a}`);
     expect(inviteLink(a, '', 'https://x.test')).toBe(`https://x.test/?ref=${a}`);
     expect(inviteLink('junk', '', 'https://x.test')).toBe('');
+    expect(() => inviteLink(a, 'not a url', 'https://x.test')).not.toThrow();
+    expect(inviteLink(a, 'not a url', 'https://x.test')).toBe(`https://x.test/?ref=${a}`);
   });
 });

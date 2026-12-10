@@ -34,7 +34,8 @@ export function Buy() {
   const [amount, setAmount] = useState('1');
   const [phase, setPhase] = useState<Phase>('idle');
   // A buy not yet seen on-chain is kept in storage and watched, so a reload or navigation does not lose it.
-  const { pending, track, dismiss } = usePendingTrades(id, address, 'buy', (t, l) => {
+  const { pending, track, dismiss } = usePendingTrades(id, address, (t, l) => {
+    if (t.kind !== 'buy') return apply(l); // a sell started elsewhere confirmed: just refresh
     const got = l.balance !== null ? l.balance - BigInt(t.startBalance) : BigInt(t.amount);
     showToast(`Bought ~${formatTokens(got)} ${l.token.symbol || 'tokens'}`);
     apply(l);
@@ -163,7 +164,7 @@ export function Buy() {
           <span>
             {Date.now() - t.createdAt > STALE_AFTER_MS
               ? 'We could not see this trade on-chain. Check your wallet history.'
-              : "Your buy is still pending — we'll keep checking. Check your wallet before trying again."}
+              : `Your ${t.kind} is still pending — we'll keep checking. Check your wallet before trying again.`}
           </span>
           {Date.now() - t.createdAt > STALE_AFTER_MS && <button type="button" className="btn-ghost" onClick={() => dismiss(t.id)}>Dismiss</button>}
         </div>

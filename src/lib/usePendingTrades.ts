@@ -14,15 +14,15 @@ export const STALE_AFTER_MS = 10 * 60 * 1000;
 export const SELL_SETTLE_MS = 30_000;
 
 /**
- * Pending trades of one kind for this token and holder: loaded from storage on mount, watched against the holder's own
- * balance until confirmed or dismissed. A sell needs the balance drop to hold for SELL_SETTLE_MS: the wallet lowers its
+ * Pending trades (buys and sells) for this token and holder: loaded from storage on mount, watched against the holder's
+ * own balance until confirmed or dismissed. Balance-based confirmation breaks when a buy and a sell are both in flight,
+ * so callers block any new trade while `pending` is non-empty. A sell needs the balance drop to hold for SELL_SETTLE_MS: the wallet lowers its
  * balance when the burn runs, and a sell the curve rejects bounces and the wallet gives the balance back
  * (jetton_wallet.tact, bounced<JettonBurnNotification>), so one low reading is not yet a sale.
  */
 export function usePendingTrades(
   token: string,
   holder: string | null,
-  kind: PendingTrade['kind'],
   onConfirmed: (t: PendingTrade, l: Lookup) => void,
 ) {
   const [pending, setPending] = useState<PendingTrade[]>([]);
@@ -66,7 +66,12 @@ export function usePendingTrades(
           done = await waitForToken(token, check, holder);
         }
         watching.current.delete(t.id);
-        if (!done || generation.current !== gen) return;
+        if (generation.current !== gen) return; // stale loop (unmounted or re-keyed): leave state alone
+        if (!done) {
+          // Gone from storage: another tab confirmed it, or it expired. Drop it from state too.
+          setPending((p) => p.filter((x) => x.id !== t.id));
+          return;
+        }
         removePendingTrade(t.id);
         setPending((p) => p.filter((x) => x.id !== t.id));
         onDone.current(t, done);
@@ -79,11 +84,11 @@ export function usePendingTrades(
     const gen = ++generation.current;
     watching.current.clear();
     setPending([]);
-    if (holder) for (const t of listPendingTrades({ token, holder })) if (t.kind === kind) watch(t, gen);
+    if (holder) for (const t of listPendingTrades({ token, holder })) watch(t, gen);
     return () => {
       generation.current++;
     };
-  }, [token, holder, kind, watch]);
+  }, [token, holder, watch]);
 
   /** Records a trade the wallet just accepted and starts watching it. */
   const track = useCallback(
