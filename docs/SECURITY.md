@@ -52,6 +52,20 @@ needs rotation.
 
 No unresolved CRITICAL or HIGH findings. Finding 12 is a risk the founder should weigh before mainnet.
 
+## QRECON Cross-Chain Exposure Oracle & Status Proxy (ADR-016, 2026-12-10)
+
+Tracked under distinct `QO-*` identifiers to avoid numeric collisions with open PR #21 (`#32–#37`) and PR #22 (`#31–#39`).
+Full `/security-auditor` report: `reviews/qrecon-oracle-security-audit.md`.
+
+| ID | Severity | Finding | Status |
+|---|---|---|---|
+| QO-01 | HIGH | `ExposureOracle` verifies classical Ed25519 quorum signatures (`hybrid-classical-bridge-sig`) on TVM rather than native FIPS 204 ML-DSA-65 | MAINNET BLOCKER (ACCEPTED FOR TESTNET): explicitly labeled `testnet` / `hybrid-classical-bridge-sig`; mitigated with $t$-of-$n$ quorum, contract-bound domain separation, `maxAge` TTL, guardian pause, and off-chain ML-DSA-65 fallback; blocked from mainnet until external audit and founder `"MAINNET GO-LIVE APPROVED"` |
+| QO-02 | MEDIUM | Registered validator bridge keys in `ExposureOracle` are immutable at deploy (no on-chain signer rotation) | ACCEPTED FOR TESTNET (DEFERRED): eliminates guardian key-takeover risk; guardian pause fails `is_fresh()` closed while keeping `is_siren_active()` visible; add quorum-signed timelocked rotation before mainnet |
+| QO-03 | MEDIUM | Out-of-range integer arguments to `verify_exposure_inclusion` could abort with TVM exit 5 instead of returning `false` | FIXED: explicit fail-closed bounds (`0..MAX_UINT256`, `0..MAX_UINT64`, deterministic score/grade band check); tested in `contracts/tests/exposure_oracle.spec.ts` |
+| QO-04 | MEDIUM | Strict `ReserveExact` on a storage-rent-depleted oracle could abort an urgent `SIREN_TRIGGER` update | FIXED: switched to `nativeReserve(keep, ReserveAtMost)` + `SendRemainingBalance \| SendIgnoreErrors`; tested in `contracts/tests/exposure_oracle.spec.ts` |
+| QO-05 | MEDIUM | Upstream QRECON `/api/status` includes internal loopback `peers` (`127.0.0.1:9101..9103`) and untrusted upstream payloads; unvalidated `QRECON_API_URL` or redirects risk SSRF | FIXED: `api/qrecon-status.ts` enforces strict allowlist schema validation (drops `peers`, rejects `<`/`>`, enforces 64-hex hashes and entropy bounds), HTTPS/public-hostname SSRF validation, `redirect: 'error'`, `64 KiB` body cap, `5 s` abort timeout, and `503 no-store` degradation; tested in `tests/qrecon-status.test.ts` |
+| QO-06 | LOW | `GET /api/qrecon-status` is unauthenticated and relies on edge caching (`s-maxage=15`) rather than cross-instance per-IP throttling | ACCEPTED WITH DOCS: read-only, zero secrets, `5 s` timeout and `64 KiB` cap; covered by the recommended Vercel Firewall per-IP rate limit on `/api/*` (~120/min, same as #24) |
+
 ## Access control (all covered by sandbox tests)
 
 - Only the factory can set up a jetton; only once.
@@ -61,3 +75,7 @@ No unresolved CRITICAL or HIGH findings. Finding 12 is a risk the founder should
 - `Migrate` is permissionless but only after graduation and only once; it pays only the STON.fi router fixed at
   factory deploy, LP goes to the zero address, and `min_lp_out` blocks seeding a pre-created pool at a worse price.
 - Factory owner can only withdraw TON stranded in the factory by bounced deploys; user reserves never sit there.
+- `ExposureOracle` (ADR-016): `UpdateOracleRoot` is permissionless but requires $t$-of-$n$ distinct registered Ed25519
+  signatures over the contract-bound domain digest, strict epoch advance, non-regressing height/timestamp, and fresh
+  `issuedAt`; only `guardian` can send `PauseOracle` / `UnpauseOracle`, and `guardian` cannot forge roots, withdraw TON,
+  or silence `is_siren_active()`.

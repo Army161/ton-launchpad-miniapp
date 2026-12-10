@@ -9,6 +9,15 @@
         "debug": false,
         "external": false
       }
+    },
+    {
+      "name": "ExposureOracle",
+      "path": "contracts/exposure_oracle.tact",
+      "output": "build",
+      "options": {
+        "debug": false,
+        "external": false
+      }
     }
   ]
 }
