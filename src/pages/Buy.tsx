@@ -18,8 +18,9 @@ import {
   quoteBuy,
   withSlippage,
 } from '../lib/contracts';
-import { CONFIG, friendlyAddress } from '../lib/config';
+import { CONFIG, friendlyAddress, walletDisplayAddress } from '../lib/config';
 import { newQueryId } from '../lib/pendingTrades';
+import { getReferrer } from '../lib/referral';
 import { STALE_AFTER_MS, usePendingTrades } from '../lib/usePendingTrades';
 import styles from './Buy.module.css';
 
@@ -40,6 +41,8 @@ export function Buy() {
   });
 
   const tonIn = parseAmount(amount);
+  // ADR-008: the referrer from the link that opened the app, never the buyer.
+  const referrer = getReferrer(address);
   const inputError =
     tonIn === null ? 'Enter a number like 1.5' : tonIn < MIN_TRADE ? `Minimum buy is ${formatTon(MIN_TRADE)} TON` : null;
   const quote = token?.reserves && tonIn && !inputError ? quoteBuy(tonIn, token.reserves) : null;
@@ -63,7 +66,7 @@ export function Buy() {
       await sendTransaction({
         to: friendlyAddress(Address.parse(token.id)),
         amount: (tonIn + BUY_GAS).toString(),
-        payload: buildBuyBody(tonIn, minOut, queryId).toBoc().toString('base64'),
+        payload: buildBuyBody(tonIn, minOut, queryId, referrer).toBoc().toString('base64'),
       });
     } catch (err) {
       setPhase('idle');
@@ -154,6 +157,7 @@ export function Buy() {
       </div>
 
       <p className={styles.secure}><IconShield size={15} /> Secure transaction on TON Blockchain</p>
+      {referrer && <p className="muted" style={{ fontSize: 13, textAlign: 'center' }}>Referred by {walletDisplayAddress(referrer.toString())} · they get part of the fee, you pay nothing extra</p>}
       {pending.map((t) => (
         <div key={t.id} className={styles.notice} role="status">
           <span>

@@ -4,12 +4,25 @@ import { IconTon, IconWallet, IconChart } from '../components/Icons';
 import { TokenAvatar } from '../components/TokenAvatar';
 import { useAuth } from '../context/AuthContext';
 import { useWallet } from '../context/WalletContext';
+import { useToast } from '../context/ToastContext';
 import { CONFIG, walletDisplayAddress } from '../lib/config';
+import { inviteLink } from '../lib/referral';
 import styles from './Profile.module.css';
 
 export function Profile() {
   const { user, isTelegram, loading } = useAuth();
   const { connected, address, friendlyAddress, connect, disconnect } = useWallet();
+  const { showToast } = useToast();
+  const invite = connected && address ? inviteLink(address, CONFIG.twaReturnUrl, window.location.origin) : '';
+
+  async function copyInvite() {
+    try {
+      await navigator.clipboard.writeText(invite);
+      showToast('Invite link copied');
+    } catch {
+      showToast('Could not copy. Long-press the link to copy it');
+    }
+  }
 
   if (loading) {
     return (
@@ -68,6 +81,19 @@ export function Profile() {
           <span>{CONFIG.tradeFeePercent}% ({CONFIG.creatorFeeShare}% creator / {CONFIG.platformFeeShare}% platform)</span>
         </div>
       </div>
+
+      {invite && (
+        <div className={styles.infoRow}>
+          <span className={styles.infoIcon}>
+            <IconChart size={24} />
+          </span>
+          <div className={styles.infoText}>
+            <span className={styles.infoLabel}>Invite link · you earn {CONFIG.referrerFeeShare}% of the fee on buys made through it</span>
+            <span className={styles.mono} style={{ wordBreak: 'break-all' }}>{invite}</span>
+            <button type="button" className="btn-ghost" onClick={copyInvite}>Copy invite link</button>
+          </div>
+        </div>
+      )}
 
       <button
         type="button"

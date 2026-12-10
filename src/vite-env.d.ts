@@ -26,7 +26,7 @@ interface Window {
   Telegram?: {
     WebApp?: {
       initData: string;
-      initDataUnsafe: { user?: AuthUser };
+      initDataUnsafe: { user?: AuthUser; start_param?: string };
       ready: () => void;
       expand: () => void;
       setHeaderColor?: (color: string) => void;
