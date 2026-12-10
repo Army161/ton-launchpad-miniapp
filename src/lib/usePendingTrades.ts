@@ -1,0 +1,81 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { fetchLaunchpadToken, waitForToken, type TokenLookup } from './launchpadApi';
+import { addPendingTrade, listPendingTrades, removePendingTrade, tradeConfirmed, type PendingTrade } from './pendingTrades';
+
+type Lookup = Extract<TokenLookup, { status: 'ok' }>;
+
+/** A pending trade this old that the chain still does not show gets a Dismiss. */
+export const STALE_AFTER_MS = 10 * 60 * 1000;
+
+/**
+ * Pending trades of one kind for this token and holder: loaded from storage on mount, watched against the holder's own
+ * balance until confirmed or dismissed. A sell needs the balance drop on two polls in a row: the wallet lowers its
+ * balance when the burn runs, and a sell the curve rejects bounces and the wallet gives the balance back
+ * (jetton_wallet.tact, bounced<JettonBurnNotification>), so one low reading is not yet a sale.
+ */
+export function usePendingTrades(
+  token: string,
+  holder: string | null,
+  kind: PendingTrade['kind'],
+  onConfirmed: (t: PendingTrade, l: Lookup) => void,
+) {
+  const [pending, setPending] = useState<PendingTrade[]>([]);
+  const generation = useRef(0);
+  const watching = useRef(new Set<string>());
+  const onDone = useRef(onConfirmed);
+  onDone.current = onConfirmed;
+
+  const dismiss = useCallback((id: string) => {
+    removePendingTrade(id);
+    setPending((p) => p.filter((t) => t.id !== id));
+  }, []);
+
+  const watch = useCallback(
+    (t: PendingTrade, gen: number) => {
+      if (watching.current.has(t.id)) return;
+      watching.current.add(t.id);
+      setPending((p) => [...p.filter((x) => x.id !== t.id), t]);
+      const need = t.kind === 'sell' ? 2 : 1;
+      let hits = 0;
+      const check = (l: Lookup) => {
+        hits = l.balance !== null && tradeConfirmed(t, l.balance) ? hits + 1 : 0;
+        return hits >= need;
+      };
+      void (async () => {
+        const first = await fetchLaunchpadToken(token, holder);
+        let done: Lookup | null = first.status === 'ok' && check(first) ? first : null;
+        // Keeps checking until it lands, the user dismisses it, or it expires from storage.
+        while (!done && generation.current === gen && listPendingTrades({ token, holder: holder ?? undefined }).some((x) => x.id === t.id)) {
+          done = await waitForToken(token, check, holder);
+        }
+        watching.current.delete(t.id);
+        if (!done || generation.current !== gen) return;
+        removePendingTrade(t.id);
+        setPending((p) => p.filter((x) => x.id !== t.id));
+        onDone.current(t, done);
+      })();
+    },
+    [token, holder],
+  );
+
+  useEffect(() => {
+    const gen = ++generation.current;
+    watching.current.clear();
+    setPending([]);
+    if (holder) for (const t of listPendingTrades({ token, holder })) if (t.kind === kind) watch(t, gen);
+    return () => {
+      generation.current++;
+    };
+  }, [token, holder, kind, watch]);
+
+  /** Records a trade the wallet just accepted and starts watching it. */
+  const track = useCallback(
+    (t: PendingTrade) => {
+      addPendingTrade(t);
+      watch(t, generation.current);
+    },
+    [watch],
+  );
+
+  return { pending, track, dismiss };
+}

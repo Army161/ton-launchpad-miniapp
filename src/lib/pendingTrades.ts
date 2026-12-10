@@ -1,0 +1,96 @@
+/**
+ * Trades the wallet accepted but the chain has not shown yet, kept in localStorage so a reload or navigation does not
+ * lose them. A trade counts as confirmed by the HOLDER'S OWN jetton balance moving, never by the token's global trade
+ * count (another user's trade moves that). Storage may be unavailable: nothing here throws into the UI.
+ */
+
+export type PendingTrade = {
+  id: string;
+  kind: 'buy' | 'sell';
+  /** Jetton address, as the pages use it. */
+  token: string;
+  /** Wallet address string. */
+  holder: string;
+  /** Decimal bigint. */
+  queryId: string;
+  /** Holder's jetton balance (nano) before the send. */
+  startBalance: string;
+  /** Buy: minTokensOut. Sell: tokensIn. Nano. */
+  amount: string;
+  /** Buy: TON sent. Sell: quoted TON out. Nano. */
+  tonAmount: string;
+  createdAt: number;
+};
+
+export const PENDING_KEY = 'lp_pending_trades_v1';
+export const PENDING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+
+const isNano = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
+
+function isTrade(v: unknown): v is PendingTrade {
+  if (typeof v !== 'object' || v === null) return false;
+  const t = v as Record<string, unknown>;
+  return (
+    typeof t.id === 'string' &&
+    (t.kind === 'buy' || t.kind === 'sell') &&
+    typeof t.token === 'string' &&
+    typeof t.holder === 'string' &&
+    isNano(t.queryId) &&
+    isNano(t.startBalance) &&
+    isNano(t.amount) &&
+    isNano(t.tonAmount) &&
+    typeof t.createdAt === 'number' &&
+    Number.isFinite(t.createdAt)
+  );
+}
+
+function readAll(): PendingTrade[] {
+  try {
+    const raw = localStorage.getItem(PENDING_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    const now = Date.now();
+    return parsed.filter((t): t is PendingTrade => isTrade(t) && now - t.createdAt < PENDING_MAX_AGE_MS);
+  } catch {
+    return [];
+  }
+}
+
+function writeAll(trades: PendingTrade[]): void {
+  try {
+    localStorage.setItem(PENDING_KEY, JSON.stringify(trades));
+  } catch {
+    // Storage unavailable or full: the in-page state still works for this visit.
+  }
+}
+
+/** A random non-zero 64-bit query id, so each trade can be told apart from the holder's other transfers. */
+export function newQueryId(): bigint {
+  for (;;) {
+    const [hi, lo] = crypto.getRandomValues(new Uint32Array(2));
+    const id = (BigInt(hi) << 32n) | BigInt(lo);
+    if (id !== 0n) return id;
+  }
+}
+
+export function addPendingTrade(t: PendingTrade): void {
+  writeAll([...readAll().filter((x) => x.id !== t.id), t]);
+}
+
+export function removePendingTrade(id: string): void {
+  writeAll(readAll().filter((x) => x.id !== id));
+}
+
+export function listPendingTrades(filter: { token?: string; holder?: string } = {}): PendingTrade[] {
+  return readAll().filter(
+    (t) => (filter.token === undefined || t.token === filter.token) && (filter.holder === undefined || t.holder === filter.holder),
+  );
+}
+
+/** Buy: the balance rose by at least the minimum out. Sell: it fell by at least the amount sold. */
+export function tradeConfirmed(t: PendingTrade, currentBalance: bigint): boolean {
+  const amount = BigInt(t.amount);
+  if (amount <= 0n) return false;
+  const start = BigInt(t.startBalance);
+  return t.kind === 'buy' ? currentBalance - start >= amount : start - currentBalance >= amount;
+}

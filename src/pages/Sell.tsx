@@ -21,20 +21,26 @@ import {
   withSlippage,
 } from '../lib/contracts';
 import { CONFIG, friendlyAddress } from '../lib/config';
-import { waitForToken } from '../lib/launchpadApi';
+import { newQueryId } from '../lib/pendingTrades';
+import { STALE_AFTER_MS, usePendingTrades } from '../lib/usePendingTrades';
 import styles from './Buy.module.css';
 
-type Phase = 'idle' | 'signing' | 'confirming';
+type Phase = 'idle' | 'signing';
 
 export function Sell() {
   const { id = '' } = useParams<{ id: string }>();
   const { showToast } = useToast();
   const { connected, connect, sendTransaction, address } = useWallet();
-  const { token, balance, status, live, checking, refresh, retry, apply } = useToken(id, address);
+  const { token, balance, status, live, checking, retry, apply } = useToken(id, address);
   const [amount, setAmount] = useState('');
   const [phase, setPhase] = useState<Phase>('idle');
-  // A sell whose confirmation timed out may still land: warn on the page, not only in a passing toast.
-  const [unconfirmed, setUnconfirmed] = useState(false);
+  // A sell not yet seen on-chain is kept in storage and watched, so a reload or navigation does not lose it.
+  const { pending, track, dismiss } = usePendingTrades(id, address, 'sell', (t, l) => {
+    const sold = l.balance !== null ? BigInt(t.startBalance) - l.balance : BigInt(t.amount);
+    showToast(`Sold ${formatTokens(sold)} ${l.token.symbol || 'tokens'}. Your TON payout (about ${formatTon(BigInt(t.tonAmount))} TON) is on its way.`);
+    setAmount('');
+    apply(l);
+  });
 
   const tokensIn = parseAmount(amount);
   const held = balance ?? 0n;
@@ -65,39 +71,47 @@ export function Sell() {
     }
     const owner = Address.parse(address);
     const wallet = await computeWalletAddress(owner, Address.parse(token.id), Address.parse(token.dexRouter));
-    const before = token.tradeCount ?? 0;
+    const queryId = newQueryId();
+    const minOut = withSlippage(quote.tonOut);
     setPhase('signing');
     try {
       // The wallet app shows this as a burn: selling returns tokens to the curve for TON.
       await sendTransaction({
         to: friendlyAddress(wallet),
         amount: SELL_VALUE.toString(),
-        payload: buildSellBody(tokensIn, withSlippage(quote.tonOut), owner).toBoc().toString('base64'),
+        payload: buildSellBody(tokensIn, minOut, owner, queryId).toBoc().toString('base64'),
       });
     } catch (err) {
       setPhase('idle');
       showToast(err instanceof Error && /reject|cancel/i.test(err.message) ? 'Transaction cancelled' : 'Wallet did not send the transaction');
       return;
     }
-    setPhase('confirming');
-    const done = await waitForToken(token.id, (l) => l.token.tradeCount > before, address);
     setPhase('idle');
-    if (done) {
-      setUnconfirmed(false);
-      showToast(`Sold for ~${formatTon(quote.tonOut)} TON`);
-      setAmount('');
-      apply(done);
-    } else {
-      setUnconfirmed(true);
-      showToast('Sell not confirmed yet. Check your wallet history before trying again.');
-      void refresh();
-    }
+    track({
+      id: `${address}:${queryId}`,
+      kind: 'sell',
+      token: id,
+      holder: address,
+      queryId: queryId.toString(),
+      startBalance: held.toString(),
+      amount: tokensIn.toString(),
+      tonAmount: quote.tonOut.toString(),
+      createdAt: Date.now(),
+    });
   }
 
   if (status === 'loading') {
     return <div className="page page--no-nav"><p className="muted" style={{ marginTop: 48, textAlign: 'center' }}>Loading…</p></div>;
   }
   if (!token) return <TokenUnavailable status={status} onRetry={retry} />;
+  if (token.source === 'launchpad' && token.graduated && !token.migrated) {
+    return (
+      <div className="page page--no-nav">
+        <Link to={`/token/${token.id}`} className="btn-ghost"><IconBack /> Back</Link>
+        <p style={{ marginTop: 24 }} className="muted">This token reached its 1,500 TON goal. Curve trading is closed and its STON.fi pool is not open yet. Don't buy look-alike pools — wait until the pool is open.</p>
+      </div>
+    );
+  }
   if (token.source !== 'launchpad' || token.graduated) {
     return (
       <div className="page page--no-nav">
@@ -164,12 +178,16 @@ export function Sell() {
       </div>
 
       <p className={styles.secure}><IconShield size={15} /> Your wallet will show this as a token burn; the curve pays you TON for it.</p>
-      {unconfirmed && (
-        <div className={styles.notice} role="status">
-          <span>Your last sell is not confirmed yet. Check your wallet history before selling again.</span>
-          <button type="button" className="btn-ghost" onClick={() => setUnconfirmed(false)}>Dismiss</button>
+      {pending.map((t) => (
+        <div key={t.id} className={styles.notice} role="status">
+          <span>
+            {Date.now() - t.createdAt > STALE_AFTER_MS
+              ? 'We could not see this trade on-chain. Check your wallet history.'
+              : "Your sell is still pending — we'll keep checking. Check your wallet before trying again."}
+          </span>
+          {Date.now() - t.createdAt > STALE_AFTER_MS && <button type="button" className="btn-ghost" onClick={() => dismiss(t.id)}>Dismiss</button>}
         </div>
-      )}
+      ))}
       {!live && !busy && (
         <div className={styles.notice} role="status">
           <span>{checking ? 'Loading the live price…' : 'Could not load the live price. Selling resumes once it loads.'}</span>
@@ -182,8 +200,8 @@ export function Sell() {
           <button type="button" className="btn-ghost" onClick={retry}>Try again</button>
         </div>
       )}
-      <button type="button" className={`btn-primary ${styles.confirm}`} onClick={confirm} disabled={busy || !quote || !sendable}>
-        {phase === 'signing' ? 'Confirm in your wallet…' : phase === 'confirming' ? 'Waiting for confirmation…' : connected ? `Confirm sell · ${amount || '0'} ${token.ticker}` : 'Connect wallet'}
+      <button type="button" className={`btn-primary ${styles.confirm}`} onClick={confirm} disabled={busy || pending.length > 0 || !quote || !sendable}>
+        {phase === 'signing' ? 'Confirm in your wallet…' : pending.length > 0 ? 'Waiting for confirmation…' : connected ? `Confirm sell · ${amount || '0'} ${token.ticker}` : 'Connect wallet'}
       </button>
     </div>
   );
