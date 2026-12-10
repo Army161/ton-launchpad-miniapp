@@ -45,12 +45,15 @@ export function usePendingTrades(
   const watching = useRef(new Set<string>());
   // Trades storage refused to save (private mode, full quota): watched from memory until they land, are dismissed or expire.
   const memOnly = useRef(new Set<string>());
+  // Trades the user dismissed, kept in memory so a dismissal holds even when storage refuses to remove the trade.
+  const dismissed = useRef(new Set<string>());
   // The token and wallet this hook watches right now; null once the page unmounts or the wallet changes.
   const active = useRef<{ token: string; holder: string; gen: number } | null>(null);
   const onDone = useRef(onConfirmed);
   onDone.current = onConfirmed;
 
   const dismiss = useCallback((id: string) => {
+    dismissed.current.add(id);
     memOnly.current.delete(id);
     removePendingTrade(id);
     setPending((p) => p.filter((t) => t.id !== id));
@@ -72,9 +75,10 @@ export function usePendingTrades(
         return Date.now() - lowSince >= settle;
       };
       const stillPending = () =>
-        memOnly.current.has(t.id)
+        !dismissed.current.has(t.id) &&
+        (memOnly.current.has(t.id)
           ? Date.now() - t.createdAt < PENDING_MAX_AGE_MS
-          : listPendingTrades({ token, holder: holder ?? undefined }).some((x) => x.id === t.id);
+          : listPendingTrades({ token, holder: holder ?? undefined }).some((x) => x.id === t.id));
       void (async () => {
         const first = await fetchLaunchpadToken(token, holder);
         let done: Lookup | null = first.status === 'ok' && check(first) ? first : null;
