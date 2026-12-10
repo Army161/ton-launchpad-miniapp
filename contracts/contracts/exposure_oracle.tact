@@ -97,6 +97,7 @@ message(0x514f0103) OracleUnpausedEvent {
 // ─── Getter structs ──────────────────────────────────────────────────────────
 
 struct OracleInfo {
+    networkId: Int as int32;
     guardian: Address;
     threshold: Int as uint8;
     signerCount: Int as uint8;
@@ -170,8 +171,9 @@ fun computeMerkleNodeHash(left: Int, right: Int): Int {
         .hashData();
 }
 
-// Canonical domain-separated, contract-bound SHA-256 digest (117 bytes = 936 bits):
+// Canonical domain-separated, network- & contract-bound SHA-256 digest (121 bytes = 968 bits):
 //   "qrecon:v2:oracle:ton" (20B)
+//   || networkId (int32, 4B — TON global ID: -3 testnet, -239 mainnet)
 //   || workchain (int8, 1B)
 //   || contractAddressHash (uint256, 32B)
 //   || epoch (uint64, 8B)
@@ -179,9 +181,11 @@ fun computeMerkleNodeHash(left: Int, right: Int): Int {
 //   || attestationRoot (uint256, 32B)
 //   || canaryAlertBitmap (uint64, 8B)
 //   || issuedAt (uint64, 8B)
-// Binding (workchain, contractAddressHash) prevents cross-network and
-// cross-instance signature replay (e.g., testnet -> mainnet).
+// Binding (networkId, workchain, contractAddressHash) guarantees cross-network
+// (TON testnet <-> mainnet) and cross-instance signature replay is impossible
+// even when identical guardians and validator keys are deployed on both networks.
 fun computeOracleSigningHash(
+    networkId: Int,
     oracleAddress: Address,
     epoch: Int,
     qreconHeight: Int,
@@ -192,6 +196,7 @@ fun computeOracleSigningHash(
     let std: StdAddress = parseStdAddress(oracleAddress.asSlice());
     return beginCell()
         .storeSlice("qrecon:v2:oracle:ton".asSlice())
+        .storeInt(networkId, 32)
         .storeInt(std.workchain, 8)
         .storeUint(std.address, 256)
         .storeUint(epoch, 64)
@@ -206,6 +211,7 @@ fun computeOracleSigningHash(
 // ─── Contract ────────────────────────────────────────────────────────────────
 
 contract ExposureOracle {
+    networkId: Int as int32;
     guardian: Address;
     threshold: Int as uint8;
     signerCount: Int as uint8;
@@ -221,12 +227,14 @@ contract ExposureOracle {
     updatedAt: Int as uint64;
 
     init(
+        networkId: Int,
         guardian: Address,
         threshold: Int,
         signerCount: Int,
         maxAge: Int,
         initialSigners: map<Int as uint8, Int as uint256>,
     ) {
+        require(networkId != 0, "Invalid networkId");
         require(threshold >= MIN_THRESHOLD, "Threshold must be at least 2");
         require(signerCount >= threshold, "Signer count below threshold");
         require(signerCount <= MAX_SIGNERS, "Too many signers");
@@ -251,6 +259,7 @@ contract ExposureOracle {
             i += 1;
         }
 
+        self.networkId = networkId;
         self.guardian = guardian;
         self.threshold = threshold;
         self.signerCount = signerCount;
@@ -288,6 +297,7 @@ contract ExposureOracle {
         }
 
         let digest: Int = computeOracleSigningHash(
+            self.networkId,
             myAddress(),
             msg.epoch,
             msg.qreconHeight,
@@ -396,6 +406,7 @@ contract ExposureOracle {
 
     get fun get_oracle_info(): OracleInfo {
         return OracleInfo{
+            networkId: self.networkId,
             guardian: self.guardian,
             threshold: self.threshold,
             signerCount: self.signerCount,
@@ -440,6 +451,7 @@ contract ExposureOracle {
         issuedAt: Int,
     ): Int {
         return computeOracleSigningHash(
+            self.networkId,
             myAddress(),
             epoch,
             qreconHeight,

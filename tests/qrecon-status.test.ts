@@ -275,6 +275,47 @@ describe('GET /api/qrecon-status', () => {
     }
   });
 
+  it('cancels an oversized streamed body without Content-Length as soon as MAX_UPSTREAM_BYTES is exceeded', async () => {
+    let chunksPulled = 0;
+    let cancelled = false;
+    const chunkSize = 16_384; // 16 KiB per chunk; 5th chunk crosses 64 KiB cap
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('/api/entropy')) {
+          return Promise.resolve(jsonResponse(VALID_UPSTREAM_ENTROPY));
+        }
+        const stream = new ReadableStream<Uint8Array>({
+          pull(controller) {
+            chunksPulled += 1;
+            if (chunksPulled > 20) {
+              controller.close();
+              return;
+            }
+            controller.enqueue(new Uint8Array(chunkSize).fill(0x78));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        });
+        return Promise.resolve(
+          new Response(stream, {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }),
+        );
+      }),
+    );
+
+    const answer = await callHandler('GET');
+    expect(answer.status).toBe(503);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    expect(cancelled).toBe(true);
+    // Must stop immediately at the chunk crossing 64 KiB rather than buffering all 20 chunks.
+    expect(chunksPulled).toBeLessThanOrEqual(6);
+  });
+
   it('aborts stalled upstream fetches at UPSTREAM_TIMEOUT_MS and returns 503 degraded', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const signals: AbortSignal[] = [];

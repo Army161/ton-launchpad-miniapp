@@ -1,6 +1,6 @@
 # Tact compilation report
 Contract: ExposureOracle
-BoC Size: 2778 bytes
+BoC Size: 2921 bytes
 
 ## Structures (Structs and Messages)
 Total structures: 18
@@ -70,12 +70,12 @@ TL-B: `oracle_unpaused_event#514f0103 queryId:uint64 unpausedAt:uint64 = OracleU
 Signature: `OracleUnpausedEvent{queryId:uint64,unpausedAt:uint64}`
 
 ### OracleInfo
-TL-B: `_ guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = OracleInfo`
-Signature: `OracleInfo{guardian:address,threshold:uint8,signerCount:uint8,maxAge:uint32,paused:bool,hasRoot:bool,epoch:uint64,qreconHeight:uint64,attestationRoot:uint256,canaryAlertBitmap:uint64,issuedAt:uint64,updatedAt:uint64}`
+TL-B: `_ networkId:int32 guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = OracleInfo`
+Signature: `OracleInfo{networkId:int32,guardian:address,threshold:uint8,signerCount:uint8,maxAge:uint32,paused:bool,hasRoot:bool,epoch:uint64,qreconHeight:uint64,attestationRoot:uint256,canaryAlertBitmap:uint64,issuedAt:uint64,updatedAt:uint64}`
 
 ### ExposureOracle$Data
-TL-B: `_ guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 signers:dict<uint8, uint256> paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = ExposureOracle`
-Signature: `ExposureOracle{guardian:address,threshold:uint8,signerCount:uint8,maxAge:uint32,signers:dict<uint8, uint256>,paused:bool,hasRoot:bool,epoch:uint64,qreconHeight:uint64,attestationRoot:uint256,canaryAlertBitmap:uint64,issuedAt:uint64,updatedAt:uint64}`
+TL-B: `_ networkId:int32 guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 signers:dict<uint8, uint256> paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = ExposureOracle`
+Signature: `ExposureOracle{networkId:int32,guardian:address,threshold:uint8,signerCount:uint8,maxAge:uint32,signers:dict<uint8, uint256>,paused:bool,hasRoot:bool,epoch:uint64,qreconHeight:uint64,attestationRoot:uint256,canaryAlertBitmap:uint64,issuedAt:uint64,updatedAt:uint64}`
 
 ## Get methods
 Total get methods: 7
@@ -155,6 +155,7 @@ Argument: proof
 * 13200: Signer count below threshold
 * 13830: Threshold must be at least 2
 * 18692: Missing signer key
+* 19791: Invalid networkId
 * 21792: IssuedAt cannot regress
 * 23951: Insufficient gas
 * 27765: Insufficient valid signatures

@@ -27,6 +27,8 @@ const GRADE_U = 85n; // 'U' (inconclusive)
 
 const BASE_TIME = 1_796_900_000;
 const MAX_AGE = 3600n;
+const TON_TESTNET_ID = -3n;
+const TON_MAINNET_ID = -239n;
 
 function sha256Buf(buf: Buffer): Buffer {
     return createHash('sha256').update(buf).digest();
@@ -50,6 +52,7 @@ function pubkeyToBigInt(kp: KeyPair): bigint {
 
 /** Independent off-chain canonical signing digest matching ExposureOracle. */
 function offchainOracleDigest(
+    networkId: bigint,
     oracleAddress: Address,
     epoch: bigint,
     qreconHeight: bigint,
@@ -58,10 +61,12 @@ function offchainOracleDigest(
     issuedAt: bigint,
     domain: Buffer = DOMAIN_ORACLE,
 ): Buffer {
-    const buf = Buffer.alloc(domain.length + 1 + 32 + 8 + 8 + 32 + 8 + 8);
+    const buf = Buffer.alloc(domain.length + 4 + 1 + 32 + 8 + 8 + 32 + 8 + 8);
     let offset = 0;
     domain.copy(buf, offset);
     offset += domain.length;
+    buf.writeInt32BE(Number(networkId), offset);
+    offset += 4;
     buf.writeInt8(oracleAddress.workChain, offset);
     offset += 1;
     oracleAddress.hash.copy(buf, offset);
@@ -207,6 +212,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
 
         oracle = blockchain.openContract(
             await ExposureOracle.fromInit(
+                TON_TESTNET_ID,
                 guardian.address,
                 2n,
                 3n,
@@ -243,6 +249,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
         const canaryAlertBitmap = opts.canaryAlertBitmap ?? 0n;
         const issuedAt = opts.issuedAt ?? BigInt(blockchain.now ?? BASE_TIME);
         const digest = offchainOracleDigest(
+            TON_TESTNET_ID,
             target.address,
             epoch,
             qreconHeight,
@@ -277,6 +284,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
     describe('deployment and initialization invariants', () => {
         it('initializes getters safely before any root is anchored', async () => {
             const info = await oracle.getGetOracleInfo();
+            expect(info.networkId).toBe(TON_TESTNET_ID);
             expect(info.guardian.equals(guardian.address)).toBe(true);
             expect(info.threshold).toBe(2n);
             expect(info.signerCount).toBe(3n);
@@ -297,18 +305,19 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             expect(await oracle.getGetSigner(-1n)).toBeNull();
         });
 
-        it('rejects threshold < 2, count < threshold, count > 10, and invalid maxAge', async () => {
-            const badConfigs: Array<[bigint, bigint, bigint, Dictionary<number, bigint>, number]> = [
-                [1n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Threshold must be at least 2']],
-                [3n, 2n, MAX_AGE, buildSignerDict(validatorKeys.slice(0, 2)), OE['Signer count below threshold']],
-                [2n, 11n, MAX_AGE, buildSignerDict(validatorKeys), OE['Too many signers']],
-                [2n, 3n, 59n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
-                [2n, 3n, 86_401n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
+        it('rejects invalid networkId, threshold < 2, count < threshold, count > 10, and invalid maxAge', async () => {
+            const badConfigs: Array<[bigint, bigint, bigint, bigint, Dictionary<number, bigint>, number]> = [
+                [0n, 2n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Invalid networkId']],
+                [TON_TESTNET_ID, 1n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Threshold must be at least 2']],
+                [TON_TESTNET_ID, 3n, 2n, MAX_AGE, buildSignerDict(validatorKeys.slice(0, 2)), OE['Signer count below threshold']],
+                [TON_TESTNET_ID, 2n, 11n, MAX_AGE, buildSignerDict(validatorKeys), OE['Too many signers']],
+                [TON_TESTNET_ID, 2n, 3n, 59n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
+                [TON_TESTNET_ID, 2n, 3n, 86_401n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
             ];
 
-            for (const [threshold, count, maxAge, signers, expectedExit] of badConfigs) {
+            for (const [networkId, threshold, count, maxAge, signers, expectedExit] of badConfigs) {
                 const bad = blockchain.openContract(
-                    await ExposureOracle.fromInit(guardian.address, threshold, count, maxAge, signers),
+                    await ExposureOracle.fromInit(networkId, guardian.address, threshold, count, maxAge, signers),
                 );
                 const res = await bad.send(guardian.getSender(), { value: toNano('0.2') }, null);
                 expect(res.transactions).toHaveTransaction({
@@ -324,7 +333,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             missingDict.set(0, pubkeyToBigInt(validatorKeys[0]));
             missingDict.set(2, pubkeyToBigInt(validatorKeys[2]));
             const missing = blockchain.openContract(
-                await ExposureOracle.fromInit(guardian.address, 2n, 3n, MAX_AGE, missingDict),
+                await ExposureOracle.fromInit(TON_TESTNET_ID, guardian.address, 2n, 3n, MAX_AGE, missingDict),
             );
             const r1 = await missing.send(guardian.getSender(), { value: toNano('0.2') }, null);
             expect(r1.transactions).toHaveTransaction({
@@ -336,7 +345,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             const zeroDict = buildSignerDict(validatorKeys);
             zeroDict.set(1, 0n);
             const zero = blockchain.openContract(
-                await ExposureOracle.fromInit(guardian.address, 2n, 3n, MAX_AGE, zeroDict),
+                await ExposureOracle.fromInit(TON_TESTNET_ID, guardian.address, 2n, 3n, MAX_AGE, zeroDict),
             );
             const r2 = await zero.send(guardian.getSender(), { value: toNano('0.2') }, null);
             expect(r2.transactions).toHaveTransaction({
@@ -347,7 +356,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
 
             const dupDict = buildSignerDict([validatorKeys[0], validatorKeys[0], validatorKeys[2]]);
             const dup = blockchain.openContract(
-                await ExposureOracle.fromInit(guardian.address, 2n, 3n, MAX_AGE, dupDict),
+                await ExposureOracle.fromInit(TON_TESTNET_ID, guardian.address, 2n, 3n, MAX_AGE, dupDict),
             );
             const r3 = await dup.send(guardian.getSender(), { value: toNano('0.2') }, null);
             expect(r3.transactions).toHaveTransaction({
@@ -363,7 +372,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             const root = addrHash('epoch-1-root');
             const onchain = await oracle.getGetSigningHash(1n, 11_800n, root, 0n, BigInt(BASE_TIME));
             const offchain = bufToBigInt(
-                offchainOracleDigest(oracle.address, 1n, 11_800n, root, 0n, BigInt(BASE_TIME)),
+                offchainOracleDigest(TON_TESTNET_ID, oracle.address, 1n, 11_800n, root, 0n, BigInt(BASE_TIME)),
             );
             expect(onchain).toBe(offchain);
         });
@@ -437,6 +446,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             const tenKeys = Array.from({ length: 10 }, (_, i) => deterministicKeyPair(`max-val-${i}`));
             const maxOracle = blockchain.openContract(
                 await ExposureOracle.fromInit(
+                    TON_TESTNET_ID,
                     guardian.address,
                     10n,
                     10n,
@@ -449,7 +459,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
 
             const root = addrHash('ten-of-ten');
             const issuedAt = BigInt(BASE_TIME);
-            const digest = offchainOracleDigest(maxOracle.address, 1n, 12_000n, root, 0n, issuedAt);
+            const digest = offchainOracleDigest(TON_TESTNET_ID, maxOracle.address, 1n, 12_000n, root, 0n, issuedAt);
             const sigs = buildSignatureDict(
                 digest,
                 tenKeys.map((keyPair, index) => ({ index, keyPair })),
@@ -484,7 +494,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
         });
 
         it('bounces when an unregistered extra index is added to pad 1 valid signature', async () => {
-            const digest = offchainOracleDigest(oracle.address, 1n, 11_800n, addrHash('r'), 0n, BigInt(BASE_TIME));
+            const digest = offchainOracleDigest(TON_TESTNET_ID, oracle.address, 1n, 11_800n, addrHash('r'), 0n, BigInt(BASE_TIME));
             const sigs = buildSignatureDict(digest, [
                 { index: 0, keyPair: validatorKeys[0] },
                 { index: 3, keyPair: rogueKey },
@@ -500,7 +510,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
 
         it('bounces forged, corrupted, wrong-key, malformed, and wrong-domain signatures', async () => {
             const root = addrHash('forged-test');
-            const digest = offchainOracleDigest(oracle.address, 1n, 11_800n, root, 0n, BigInt(BASE_TIME));
+            const digest = offchainOracleDigest(TON_TESTNET_ID, oracle.address, 1n, 11_800n, root, 0n, BigInt(BASE_TIME));
 
             // 1. Rogue key signing under signer index 1
             const rogueSigs = buildSignatureDict(digest, [
@@ -528,6 +538,7 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
 
             // 3. Wrong domain prefix ("qrecon:v2:oracle:evm")
             const wrongDomainDigest = offchainOracleDigest(
+                TON_TESTNET_ID,
                 oracle.address,
                 1n,
                 11_800n,
@@ -558,10 +569,78 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             });
         });
 
-        it('rejects cross-instance signature replay across distinct oracle deployments', async () => {
-            // Second oracle with same validator keys but different guardian -> different address.
+        it('rejects cross-network (testnet -> mainnet) and cross-instance signature replay', async () => {
+            // 1. Same guardian, threshold, maxAge, and validator keys, but TON mainnet networkId (-239).
+            // Distinct networkId changes BOTH the derived contract address AND the signed digest.
+            const mainnetOracle = blockchain.openContract(
+                await ExposureOracle.fromInit(
+                    TON_MAINNET_ID,
+                    guardian.address,
+                    2n,
+                    3n,
+                    MAX_AGE,
+                    buildSignerDict(validatorKeys),
+                ),
+            );
+            await mainnetOracle.send(guardian.getSender(), { value: toNano('0.2') }, null);
+            expect(mainnetOracle.address.equals(oracle.address)).toBe(false);
+
+            const root = addrHash('cross-network');
+            const testnetDigest = offchainOracleDigest(
+                TON_TESTNET_ID,
+                oracle.address,
+                1n,
+                11_800n,
+                root,
+                0n,
+                BigInt(BASE_TIME),
+            );
+            const testnetSigs = buildSignatureDict(testnetDigest, [
+                { index: 0, keyPair: validatorKeys[0] },
+                { index: 1, keyPair: validatorKeys[1] },
+            ]);
+            const crossNetworkReplay = await submitRoot({
+                targetOracle: mainnetOracle,
+                epoch: 1n,
+                attestationRoot: root,
+                signatures: testnetSigs,
+            });
+            expect(crossNetworkReplay.transactions).toHaveTransaction({
+                to: mainnetOracle.address,
+                success: false,
+                exitCode: OE['Invalid signature'],
+            });
+
+            // 2. Even if someone signed mainnetOracle's address with the wrong networkId (-3), it fails.
+            const wrongNetIdDigest = offchainOracleDigest(
+                TON_TESTNET_ID,
+                mainnetOracle.address,
+                1n,
+                11_800n,
+                root,
+                0n,
+                BigInt(BASE_TIME),
+            );
+            const wrongNetIdSigs = buildSignatureDict(wrongNetIdDigest, [
+                { index: 0, keyPair: validatorKeys[0] },
+                { index: 1, keyPair: validatorKeys[1] },
+            ]);
+            const wrongNetReplay = await submitRoot({
+                targetOracle: mainnetOracle,
+                epoch: 1n,
+                attestationRoot: root,
+                signatures: wrongNetIdSigs,
+            });
+            expect(wrongNetReplay.transactions).toHaveTransaction({
+                to: mainnetOracle.address,
+                success: false,
+                exitCode: OE['Invalid signature'],
+            });
+
+            // 3. Cross-instance replay on the same network (different guardian -> different address).
             const oracleB = blockchain.openContract(
                 await ExposureOracle.fromInit(
+                    TON_TESTNET_ID,
                     relayer.address,
                     2n,
                     3n,
@@ -572,18 +651,11 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             await oracleB.send(relayer.getSender(), { value: toNano('0.2') }, null);
             expect(oracleB.address.equals(oracle.address)).toBe(false);
 
-            // Signatures generated for oracle A must fail on oracle B.
-            const root = addrHash('cross-instance');
-            const digestForA = offchainOracleDigest(oracle.address, 1n, 11_800n, root, 0n, BigInt(BASE_TIME));
-            const sigsForA = buildSignatureDict(digestForA, [
-                { index: 0, keyPair: validatorKeys[0] },
-                { index: 1, keyPair: validatorKeys[1] },
-            ]);
             const replay = await submitRoot({
                 targetOracle: oracleB,
                 epoch: 1n,
                 attestationRoot: root,
-                signatures: sigsForA,
+                signatures: testnetSigs,
             });
             expect(replay.transactions).toHaveTransaction({
                 to: oracleB.address,

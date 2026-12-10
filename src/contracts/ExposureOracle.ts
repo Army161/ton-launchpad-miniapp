@@ -979,6 +979,7 @@ export function dictValueParserOracleUnpausedEvent(): DictionaryValue<OracleUnpa
 
 export type OracleInfo = {
     $$type: 'OracleInfo';
+    networkId: bigint;
     guardian: Address;
     threshold: bigint;
     signerCount: bigint;
@@ -996,6 +997,7 @@ export type OracleInfo = {
 export function storeOracleInfo(src: OracleInfo) {
     return (builder: Builder) => {
         const b_0 = builder;
+        b_0.storeInt(src.networkId, 32);
         b_0.storeAddress(src.guardian);
         b_0.storeUint(src.threshold, 8);
         b_0.storeUint(src.signerCount, 8);
@@ -1013,6 +1015,7 @@ export function storeOracleInfo(src: OracleInfo) {
 
 export function loadOracleInfo(slice: Slice) {
     const sc_0 = slice;
+    const _networkId = sc_0.loadIntBig(32);
     const _guardian = sc_0.loadAddress();
     const _threshold = sc_0.loadUintBig(8);
     const _signerCount = sc_0.loadUintBig(8);
@@ -1025,10 +1028,11 @@ export function loadOracleInfo(slice: Slice) {
     const _canaryAlertBitmap = sc_0.loadUintBig(64);
     const _issuedAt = sc_0.loadUintBig(64);
     const _updatedAt = sc_0.loadUintBig(64);
-    return { $$type: 'OracleInfo' as const, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
+    return { $$type: 'OracleInfo' as const, networkId: _networkId, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
 }
 
 export function loadTupleOracleInfo(source: TupleReader) {
+    const _networkId = source.readBigNumber();
     const _guardian = source.readAddress();
     const _threshold = source.readBigNumber();
     const _signerCount = source.readBigNumber();
@@ -1041,10 +1045,11 @@ export function loadTupleOracleInfo(source: TupleReader) {
     const _canaryAlertBitmap = source.readBigNumber();
     const _issuedAt = source.readBigNumber();
     const _updatedAt = source.readBigNumber();
-    return { $$type: 'OracleInfo' as const, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
+    return { $$type: 'OracleInfo' as const, networkId: _networkId, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
 }
 
 export function loadGetterTupleOracleInfo(source: TupleReader) {
+    const _networkId = source.readBigNumber();
     const _guardian = source.readAddress();
     const _threshold = source.readBigNumber();
     const _signerCount = source.readBigNumber();
@@ -1057,11 +1062,12 @@ export function loadGetterTupleOracleInfo(source: TupleReader) {
     const _canaryAlertBitmap = source.readBigNumber();
     const _issuedAt = source.readBigNumber();
     const _updatedAt = source.readBigNumber();
-    return { $$type: 'OracleInfo' as const, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
+    return { $$type: 'OracleInfo' as const, networkId: _networkId, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
 }
 
 export function storeTupleOracleInfo(source: OracleInfo) {
     const builder = new TupleBuilder();
+    builder.writeNumber(source.networkId);
     builder.writeAddress(source.guardian);
     builder.writeNumber(source.threshold);
     builder.writeNumber(source.signerCount);
@@ -1090,6 +1096,7 @@ export function dictValueParserOracleInfo(): DictionaryValue<OracleInfo> {
 
 export type ExposureOracle$Data = {
     $$type: 'ExposureOracle$Data';
+    networkId: bigint;
     guardian: Address;
     threshold: bigint;
     signerCount: bigint;
@@ -1108,6 +1115,7 @@ export type ExposureOracle$Data = {
 export function storeExposureOracle$Data(src: ExposureOracle$Data) {
     return (builder: Builder) => {
         const b_0 = builder;
+        b_0.storeInt(src.networkId, 32);
         b_0.storeAddress(src.guardian);
         b_0.storeUint(src.threshold, 8);
         b_0.storeUint(src.signerCount, 8);
@@ -1126,6 +1134,7 @@ export function storeExposureOracle$Data(src: ExposureOracle$Data) {
 
 export function loadExposureOracle$Data(slice: Slice) {
     const sc_0 = slice;
+    const _networkId = sc_0.loadIntBig(32);
     const _guardian = sc_0.loadAddress();
     const _threshold = sc_0.loadUintBig(8);
     const _signerCount = sc_0.loadUintBig(8);
@@ -1139,10 +1148,11 @@ export function loadExposureOracle$Data(slice: Slice) {
     const _canaryAlertBitmap = sc_0.loadUintBig(64);
     const _issuedAt = sc_0.loadUintBig(64);
     const _updatedAt = sc_0.loadUintBig(64);
-    return { $$type: 'ExposureOracle$Data' as const, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, signers: _signers, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
+    return { $$type: 'ExposureOracle$Data' as const, networkId: _networkId, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, signers: _signers, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
 }
 
 export function loadTupleExposureOracle$Data(source: TupleReader) {
+    const _networkId = source.readBigNumber();
     const _guardian = source.readAddress();
     const _threshold = source.readBigNumber();
     const _signerCount = source.readBigNumber();
@@ -1156,10 +1166,11 @@ export function loadTupleExposureOracle$Data(source: TupleReader) {
     const _canaryAlertBitmap = source.readBigNumber();
     const _issuedAt = source.readBigNumber();
     const _updatedAt = source.readBigNumber();
-    return { $$type: 'ExposureOracle$Data' as const, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, signers: _signers, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
+    return { $$type: 'ExposureOracle$Data' as const, networkId: _networkId, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, signers: _signers, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
 }
 
 export function loadGetterTupleExposureOracle$Data(source: TupleReader) {
+    const _networkId = source.readBigNumber();
     const _guardian = source.readAddress();
     const _threshold = source.readBigNumber();
     const _signerCount = source.readBigNumber();
@@ -1173,11 +1184,12 @@ export function loadGetterTupleExposureOracle$Data(source: TupleReader) {
     const _canaryAlertBitmap = source.readBigNumber();
     const _issuedAt = source.readBigNumber();
     const _updatedAt = source.readBigNumber();
-    return { $$type: 'ExposureOracle$Data' as const, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, signers: _signers, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
+    return { $$type: 'ExposureOracle$Data' as const, networkId: _networkId, guardian: _guardian, threshold: _threshold, signerCount: _signerCount, maxAge: _maxAge, signers: _signers, paused: _paused, hasRoot: _hasRoot, epoch: _epoch, qreconHeight: _qreconHeight, attestationRoot: _attestationRoot, canaryAlertBitmap: _canaryAlertBitmap, issuedAt: _issuedAt, updatedAt: _updatedAt };
 }
 
 export function storeTupleExposureOracle$Data(source: ExposureOracle$Data) {
     const builder = new TupleBuilder();
+    builder.writeNumber(source.networkId);
     builder.writeAddress(source.guardian);
     builder.writeNumber(source.threshold);
     builder.writeNumber(source.signerCount);
@@ -1207,6 +1219,7 @@ export function dictValueParserExposureOracle$Data(): DictionaryValue<ExposureOr
 
  type ExposureOracle_init_args = {
     $$type: 'ExposureOracle_init_args';
+    networkId: bigint;
     guardian: Address;
     threshold: bigint;
     signerCount: bigint;
@@ -1217,21 +1230,22 @@ export function dictValueParserExposureOracle$Data(): DictionaryValue<ExposureOr
 function initExposureOracle_init_args(src: ExposureOracle_init_args) {
     return (builder: Builder) => {
         const b_0 = builder;
+        b_0.storeInt(src.networkId, 257);
         b_0.storeAddress(src.guardian);
         b_0.storeInt(src.threshold, 257);
-        b_0.storeInt(src.signerCount, 257);
         const b_1 = new Builder();
+        b_1.storeInt(src.signerCount, 257);
         b_1.storeInt(src.maxAge, 257);
         b_1.storeDict(src.initialSigners, Dictionary.Keys.Uint(8), Dictionary.Values.BigUint(256));
         b_0.storeRef(b_1.endCell());
     };
 }
 
-async function ExposureOracle_init(guardian: Address, threshold: bigint, signerCount: bigint, maxAge: bigint, initialSigners: Dictionary<number, bigint>) {
-    const __code = Cell.fromHex('b5ee9c7241022b01000ace00025aff008e88f4a413f4bcf2c80bed53208e983001d072d721d200d200fa4021103450666f04f86102f862e1ed43d9011a0202710211020120030503e1b9f58ed44d0d200018edefa40810101d700810101d700d401d0810101d700f4043010251024102305d1550381360624c201f2f48133905334bef2f48119a223c10bf2f48200ae2922c23b962282015180bb9170e2f2f46d70935304b98ae830317070705470005300e30d550cdb3c6cd181b1c04004420c100917f93530bbee292306de0782a0283074133f40e6fa19401d70130925b6de2020148060f020398c8070903f3aabb513434800063b7be9020404075c020404075c035007420404075c03d010c040944090408c1745540e04d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c343044403042fc42b8427554e36cf1b34601b1c080104db3c0c04f7ab7b513434800063b7be9020404075c020404075c035007420404075c03d010c040944090408c1745540e04d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c34304444302c44402c42bc42784235551f6cf201b1c0a1703a0eda2edfb2bb3917f912ce2917f96f823537fa0bce2935f0570e024c100917f942484ffbce2917f9321c100e2917f9421843fbce2935f0570e05ddb3c935f0570e15530db3c7093226eb38ae8303124ba0b0c0d00ba21c100917f9321c264e2925b70e020c055925b7fe020c0419330c114e020c0429b3020c21392c128923070e2e020c0439b3020c22792c13c923070e2e020c0449b3020c23b92c150923070e2e0c0469a20c24f92c165923070e2e03070004ec87001cb078be717265636f6e3a76323a6c6561668cf1614cbff12cb07cb07cb3fc9d071f9040002a220c21f955f0370db31e002206ef2d080d020d749810101bd917f9520d74ac201e2955f0370db31e0d200d3ff5313ba955f0570db31e0028e8312db3c8e8358db3ce221d74ac0019301d43092316de202a40e0e0020c87101cb0712cbffcbffc9d071f9040003ddb23c3b513434800063b7be9020404075c020404075c035007420404075c03d010c040944090408c1745540e04d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c376cf1b34601b1c100010269322c3009170e20201201218020148131503ddb1afbb513434800063b7be9020404075c020404075c035007420404075c03d010c040944090408c1745540e04d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c376cf1b34601b1c140022269227b39170e296f823532aa0bb9170e204f9b2d0fb513434800063b7be9020404075c020404075c035007420404075c03d010c040944090408c1745540e04d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c34304444302c44402c42bc42784235551f6cf201b1c1617010cf8285540db3c2000046cd103f5b8b99ed44d0d200018edefa40810101d700810101d700d401d0810101d700f4043010251024102305d1550381360624c201f2f48133905334bef2f48119a223c10bf2f48200ae2922c23b962282015180bb9170e2f2f46d70935304b98ae830317070705470005300e30ddb3c3c3c3c3c3c3c3c3c3c3c3c3d6c1b81b1c190018547cba547ca9547ba9547ba903f8ed44d0d200018edefa40810101d700810101d700d401d0810101d700f4043010251024102305d1550381360624c201f2f48133905334bef2f48119a223c10bf2f48200ae2922c23b962282015180bb9170e2f2f46d70935304b98ae830317070705470005300e30d0e925f0ee0702dd74920c21f95310dd31f0ede211b1c1d00de22782283074133f40e6fa19401d70130925b6de2814904216eb3f2f4206ef2d0808200e58a21c300f2f470935302b98e228200869f24782383074133f40e6fa19401d70130925b6de2206ef2d08023bdf2f4a4e830127852328307216e955b59f45b3098c801cf014133f443e201a4003cfa40d307d307d31ff404d200d200d33fd33fd3ffd33fd33fd33f55c06c1d03b68210514f0001bae302218210514f0002bae302218210514f0003bae3023ec0000dc1211db08e2e10ac5519c87f01ca0055c050cdce1acb0718cb0716cb1f14f40012ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed54e05f0df2c0821e252804fe10245f043b09d33fd33fd33fd3ffd33fd33ff40430f8416f243032820096e42cb3f2f4815d8f22820afaf080bef2f48200f0b324c200f2f4f82382008fec2181012ca05260bbf2f482009b57535fa022bef2f40b9e39571057108200ed0425c200f2f4e30df8285475435354db3c702093530eb98ae830315710816c7556101f2021220046278171d00bbc1af2f4258121a41112be01111101f2f4218155201112be01111101f2f4006805fa44c88d051c5c9958dbdb8e9d8c8e9bdc9858db194e9d1bdba0cf1612ca07cbff14cb3f12cb3fcbffcb3fcb3fc9d071f9040000b05612782259f40f6fa192306ddf206eb38e42206ef2d080d0820089f221d7498308ba9521d74ac0009170e2f2f42d782383074133f40e6fa19401d70130925b6de2206ef2d0808200bd11544530f910f2f401a4019130e2a402fe2ebef2f47f5475435354106b105a10491038102711151bc855608210514f01015008cb1f16cb3f14cb3f12cb3fcbffcb3fcb3fcb07c9c88258c000000000000000000000000101cb67ccc970fb00f8276f10500ea1820afaf080b60972fb02708100827088104810246d50436d03c8cf8580ca00cf8440ce01fa028069cf402324002e000000004f7261636c6520726f6f74207570646174656400b0025c6e016eb0935bcf819d58cf8680cf8480f400f400cf81e2f400c901fb0010ac109b108a107910680507035064c87f01ca0055c050cdce1acb0718cb0716cb1f14f40012ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed5402fc5b0cd33f30f8416f243032530dc705f2e53d815d8f228209312d00bef2f48200de7b09b319f2f47ff82313c8598210514f01025003cb1fcb3fcb3fc9c88258c000000000000000000000000101cb67ccc970fb00f8276f1001a1820afaf080b60972fb02708100827088104a10246d50436d03c8cf8580ca00cf8440ce0126270022000000004f7261636c652070617573656400a6fa028069cf40025c6e016eb0935bcf819d58cf8680cf8480f400f400cf81e2f400c901fb0010ac5519c87f01ca0055c050cdce1acb0718cb0716cb1f14f40012ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed5402fe5b0cd33f30f8416f243032530dc705f2e53d815d8f228209312d00bef2f48200b6925009f2f470f82313c8598210514f01035003cb1fcb3fcb3fc9c88258c000000000000000000000000101cb67ccc970fb00f8276f1001a1820afaf080b60972fb02708100827088104a10246d50436d03c8cf8580ca00cf8440ce01fa02292a0026000000004f7261636c6520756e70617573656400a28069cf40025c6e016eb0935bcf819d58cf8680cf8480f400f400cf81e2f400c901fb0010ac5519c87f01ca0055c050cdce1acb0718cb0716cb1f14f40012ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed547a6e7834');
+async function ExposureOracle_init(networkId: bigint, guardian: Address, threshold: bigint, signerCount: bigint, maxAge: bigint, initialSigners: Dictionary<number, bigint>) {
+    const __code = Cell.fromHex('b5ee9c7241022e01000b5d00025aff008e88f4a413f4bcf2c80bed53208e983001d072d721d200d200fa4021103450666f04f86102f862e1ed43d9011d0202710213020120030503fbb9f58ed44d0d200018eeb810101d700fa40810101d700d401d0810101d700810101d700f4043010361035103406d15504814d4f26c300f2f481360624c201f2f48133905334bef2f48119a223c10bf2f48200ae2922c23b962282015180bb9170e2f2f46d70935304b98ae830317070705470005300e30d550ddb3c6ce181e1f04004420c100917f93530bbee292306de0782a0283074133f40e6fa19401d70130925b6de20201480611020398c8070a03f5aabb513434800063bae0404075c03e9020404075c035007420404075c020404075c03d010c040d840d440d01b45541205353c9b0c03cbd204d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c343444443601e1f08011c0c11100c10bf10ae5539db3c6ce1090104db3c0e03f5ab7b513434800063bae0404075c03e9020404075c035007420404075c020404075c03d010c040d840d440d01b45541205353c9b0c03cbd204d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c343444483601e1f0b01240c11110c0b11100b10af55495503db3c6ce10c03a0eda2edfb2bb3917f912ce2917f96f823537fa0bce2935f0570e024c100917f942484ffbce2917f9321c100e2917f9421843fbce2935f0570e05ddb3c935f0570e15530db3c7093226eb38ae8303124ba0d0e0f00ba21c100917f9321c264e2925b70e020c055925b7fe020c0419330c114e020c0429b3020c21392c128923070e2e020c0439b3020c22792c13c923070e2e020c0449b3020c23b92c150923070e2e0c0469a20c24f92c165923070e2e03070004ec87001cb078be717265636f6e3a76323a6c6561668cf1614cbff12cb07cb07cb3fc9d071f9040002a220c21f955f0370db31e002206ef2d080d020d749810101bd917f9520d74ac201e2955f0370db31e0d200d3ff5313ba955f0570db31e0028e8312db3c8e8358db3ce221d74ac0019301d43092316de202a410100020c87101cb0712cbffcbffc9d071f9040003f7b23c3b513434800063bae0404075c03e9020404075c035007420404075c020404075c03d010c040d840d440d01b45541205353c9b0c03cbd204d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c376cf1b38601e1f120010269322c3009170e2020120141a020148151703f7b1afbb513434800063bae0404075c03e9020404075c035007420404075c020404075c03d010c040d840d440d01b45541205353c9b0c03cbd204d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c376cf1b38601e1f160022269227b39170e296f823532aa0bb9170e203f7b2d0fb513434800063bae0404075c03e9020404075c035007420404075c020404075c03d010c040d840d440d01b45541205353c9b0c03cbd204d818930807cbd204ce414cd2fbcbd20466888f042fcbd20802b8a48b08ee588a08054602ee45c38bcbd1b5c24d4c12e62ba0c0c5c1c1c151c0014c038c343444483601e1f1801240c11110c0b11100b10af55495503db3c6ce1190112f8285613065531db3c2304fbb8b99ed44d0d200018eeb810101d700fa40810101d700d401d0810101d700810101d700f4043010361035103406d15504814d4f26c300f2f481360624c201f2f48133905334bef2f48119a223c10bf2f48200ae2922c23b962282015180bb9170e2f2f46d70935304b98ae830317070705470005300e30ddb3c3d3d3d3d81e1f1b1c001a547dcb547dca547cba547cba2c00163d3d3d3d3d3d3d3d3e6c1c03feed44d0d200018eeb810101d700fa40810101d700d401d0810101d700810101d700f4043010361035103406d15504814d4f26c300f2f481360624c201f2f48133905334bef2f48119a223c10bf2f48200ae2922c23b962282015180bb9170e2f2f46d70935304b98ae830317070705470005300e30d0f925f0fe0702ed749201e1f2000de22782283074133f40e6fa19401d70130925b6de2814904216eb3f2f4206ef2d0808200e58a21c300f2f470935302b98e228200869f24782383074133f40e6fa19401d70130925b6de2206ef2d08023bdf2f4a4e830127852328307216e955b59f45b3098c801cf014133f443e201a40040d21ffa40d307d307d31ff404d200d200d33fd33fd3ffd33fd33fd33f55d06c1e03cec21f95310ed31f0fde218210514f0001bae302218210514f0002bae302218210514f0003bae3023fc0000ec1211eb08e3010bd551ac87f01ca0055d050deca1f1bce19cb0717cb0715cb1f13f400ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed54e05f0ef2c08221282b04fe10245f043c0ad33fd33fd33fd3ffd33fd33ff40430f8416f243032820096e42cb3f2f4815d8f22820afaf080bef2f48200f0b324c200f2f4f82382008fec2181012ca05260bbf2f482009b57535fa022bef2f40b9e39571157118200ed0425c200f2f4e30df828546f6154765426db3c702093530eb98ae830315711816c75222324250046278171d00bbc1af2f4258121a41113be01111201f2f4218155201113be01111201f2f4006e05fa44c88d051c5c9958dbdb8e9d8c8e9bdc9858db194e9d1bdba0cf1618ca1fca0716cbff13cb3fcb3fcbff12cb3fcb3fc9d071f9040000b05613782259f40f6fa192306ddf206eb38e42206ef2d080d0820089f221d7498308ba9521d74ac0009170e2f2f42d782383074133f40e6fa19401d70130925b6de2206ef2d0808200bd11544530f910f2f401a4019130e2a402fe56112ebef2f47f5475435354106b105a10491038102711161bc855608210514f01015008cb1f16cb3f14cb3f12cb3fcbffcb3fcb3fcb07c9c88258c000000000000000000000000101cb67ccc970fb00f8276f10500fa1820afaf080b60972fb02708100827088104810246d50436d03c8cf8580ca00cf8440ce01fa0280692627002e000000004f7261636c6520726f6f74207570646174656400becf40025c6e016eb0935bcf819d58cf8680cf8480f400f400cf81e2f400c901fb0010bd10ac109b108a10791068055077060304c87f01ca0055d050deca1f1bce19cb0717cb0715cb1f13f400ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed5402fc5b0dd33f30f8416f243032530dc705f2e53d815d8f228209312d00bef2f48200de7b09b319f2f47ff82313c8598210514f01025003cb1fcb3fcb3fc9c88258c000000000000000000000000101cb67ccc970fb00f8276f1001a1820afaf080b60972fb02708100827088104a10246d50436d03c8cf8580ca00cf8440ce01292a0022000000004f7261636c652070617573656400aafa028069cf40025c6e016eb0935bcf819d58cf8680cf8480f400f400cf81e2f400c901fb0010bd551ac87f01ca0055d050deca1f1bce19cb0717cb0715cb1f13f400ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed5402fe5b0dd33f30f8416f243032530dc705f2e53d815d8f228209312d00bef2f48200b6925009f2f470f82313c8598210514f01035003cb1fcb3fcb3fc9c88258c000000000000000000000000101cb67ccc970fb00f8276f1001a1820afaf080b60972fb02708100827088104a10246d50436d03c8cf8580ca00cf8440ce01fa022c2d0026000000004f7261636c6520756e70617573656400a68069cf40025c6e016eb0935bcf819d58cf8680cf8480f400f400cf81e2f400c901fb0010bd551ac87f01ca0055d050deca1f1bce19cb0717cb0715cb1f13f400ca00ca00cb3fcb3fcbffcb3fcb3fcb3fc9ed542d20c1ac');
     const builder = beginCell();
     builder.storeUint(0, 1);
-    initExposureOracle_init_args({ $$type: 'ExposureOracle_init_args', guardian, threshold, signerCount, maxAge, initialSigners })(builder);
+    initExposureOracle_init_args({ $$type: 'ExposureOracle_init_args', networkId, guardian, threshold, signerCount, maxAge, initialSigners })(builder);
     const __data = builder.endCell();
     return { code: __code, data: __data };
 }
@@ -1279,6 +1293,7 @@ export const ExposureOracle_errors = {
     13200: { message: "Signer count below threshold" },
     13830: { message: "Threshold must be at least 2" },
     18692: { message: "Missing signer key" },
+    19791: { message: "Invalid networkId" },
     21792: { message: "IssuedAt cannot regress" },
     23951: { message: "Insufficient gas" },
     27765: { message: "Insufficient valid signatures" },
@@ -1340,6 +1355,7 @@ export const ExposureOracle_errors_backward = {
     "Signer count below threshold": 13200,
     "Threshold must be at least 2": 13830,
     "Missing signer key": 18692,
+    "Invalid networkId": 19791,
     "IssuedAt cannot regress": 21792,
     "Insufficient gas": 23951,
     "Insufficient valid signatures": 27765,
@@ -1375,8 +1391,8 @@ const ExposureOracle_types: ABIType[] = [
     {"name":"OracleRootUpdatedEvent","header":1364132097,"fields":[{"name":"queryId","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"epoch","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"qreconHeight","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"attestationRoot","type":{"kind":"simple","type":"uint","optional":false,"format":256}},{"name":"canaryAlertBitmap","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"issuedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"validSignatures","type":{"kind":"simple","type":"uint","optional":false,"format":8}}]},
     {"name":"OraclePausedEvent","header":1364132098,"fields":[{"name":"queryId","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"pausedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}}]},
     {"name":"OracleUnpausedEvent","header":1364132099,"fields":[{"name":"queryId","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"unpausedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}}]},
-    {"name":"OracleInfo","header":null,"fields":[{"name":"guardian","type":{"kind":"simple","type":"address","optional":false}},{"name":"threshold","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"signerCount","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"maxAge","type":{"kind":"simple","type":"uint","optional":false,"format":32}},{"name":"paused","type":{"kind":"simple","type":"bool","optional":false}},{"name":"hasRoot","type":{"kind":"simple","type":"bool","optional":false}},{"name":"epoch","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"qreconHeight","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"attestationRoot","type":{"kind":"simple","type":"uint","optional":false,"format":256}},{"name":"canaryAlertBitmap","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"issuedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"updatedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}}]},
-    {"name":"ExposureOracle$Data","header":null,"fields":[{"name":"guardian","type":{"kind":"simple","type":"address","optional":false}},{"name":"threshold","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"signerCount","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"maxAge","type":{"kind":"simple","type":"uint","optional":false,"format":32}},{"name":"signers","type":{"kind":"dict","key":"uint","keyFormat":8,"value":"uint","valueFormat":256}},{"name":"paused","type":{"kind":"simple","type":"bool","optional":false}},{"name":"hasRoot","type":{"kind":"simple","type":"bool","optional":false}},{"name":"epoch","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"qreconHeight","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"attestationRoot","type":{"kind":"simple","type":"uint","optional":false,"format":256}},{"name":"canaryAlertBitmap","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"issuedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"updatedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}}]},
+    {"name":"OracleInfo","header":null,"fields":[{"name":"networkId","type":{"kind":"simple","type":"int","optional":false,"format":32}},{"name":"guardian","type":{"kind":"simple","type":"address","optional":false}},{"name":"threshold","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"signerCount","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"maxAge","type":{"kind":"simple","type":"uint","optional":false,"format":32}},{"name":"paused","type":{"kind":"simple","type":"bool","optional":false}},{"name":"hasRoot","type":{"kind":"simple","type":"bool","optional":false}},{"name":"epoch","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"qreconHeight","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"attestationRoot","type":{"kind":"simple","type":"uint","optional":false,"format":256}},{"name":"canaryAlertBitmap","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"issuedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"updatedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}}]},
+    {"name":"ExposureOracle$Data","header":null,"fields":[{"name":"networkId","type":{"kind":"simple","type":"int","optional":false,"format":32}},{"name":"guardian","type":{"kind":"simple","type":"address","optional":false}},{"name":"threshold","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"signerCount","type":{"kind":"simple","type":"uint","optional":false,"format":8}},{"name":"maxAge","type":{"kind":"simple","type":"uint","optional":false,"format":32}},{"name":"signers","type":{"kind":"dict","key":"uint","keyFormat":8,"value":"uint","valueFormat":256}},{"name":"paused","type":{"kind":"simple","type":"bool","optional":false}},{"name":"hasRoot","type":{"kind":"simple","type":"bool","optional":false}},{"name":"epoch","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"qreconHeight","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"attestationRoot","type":{"kind":"simple","type":"uint","optional":false,"format":256}},{"name":"canaryAlertBitmap","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"issuedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}},{"name":"updatedAt","type":{"kind":"simple","type":"uint","optional":false,"format":64}}]},
 ]
 
 const ExposureOracle_opcodes = {
@@ -1439,12 +1455,12 @@ export class ExposureOracle implements Contract {
     public static readonly errors = ExposureOracle_errors_backward;
     public static readonly opcodes = ExposureOracle_opcodes;
     
-    static async init(guardian: Address, threshold: bigint, signerCount: bigint, maxAge: bigint, initialSigners: Dictionary<number, bigint>) {
-        return await ExposureOracle_init(guardian, threshold, signerCount, maxAge, initialSigners);
+    static async init(networkId: bigint, guardian: Address, threshold: bigint, signerCount: bigint, maxAge: bigint, initialSigners: Dictionary<number, bigint>) {
+        return await ExposureOracle_init(networkId, guardian, threshold, signerCount, maxAge, initialSigners);
     }
     
-    static async fromInit(guardian: Address, threshold: bigint, signerCount: bigint, maxAge: bigint, initialSigners: Dictionary<number, bigint>) {
-        const __gen_init = await ExposureOracle_init(guardian, threshold, signerCount, maxAge, initialSigners);
+    static async fromInit(networkId: bigint, guardian: Address, threshold: bigint, signerCount: bigint, maxAge: bigint, initialSigners: Dictionary<number, bigint>) {
+        const __gen_init = await ExposureOracle_init(networkId, guardian, threshold, signerCount, maxAge, initialSigners);
         const address = contractAddress(0, __gen_init);
         return new ExposureOracle(address, __gen_init);
     }

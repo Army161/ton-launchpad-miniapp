@@ -210,9 +210,11 @@ buy-and-burn).
 - **Honest cryptographic boundary (`hybrid-classical-bridge-sig`, `testnet`):** QRECON Chain signs native state with
   NIST FIPS 204 `ML-DSA-65`, but TVM has no native lattice verification opcodes. `ExposureOracle` therefore verifies a
   $t$-of-$n$ quorum of distinct registered Ed25519 (FIPS 186-5) validator bridge keys (`2 <= t <= n <= 10`, matching
-  TVM's low-gas `CHKSIGNU` tier) over a 117-byte domain-separated, contract-bound SHA-256 digest:
-  `SHA256("qrecon:v2:oracle:ton" || int8(workchain) || uint256(contractHash) || uint64(epoch) || uint64(qreconHeight) || uint256(attestationRoot) || uint64(canaryAlertBitmap) || uint64(issuedAt))`.
-  Binding `(workchain, contractHash)` prevents testnet-to-mainnet and cross-instance signature replay.
+  TVM's low-gas `CHKSIGNU` tier) over a 121-byte domain-separated, network- and contract-bound SHA-256 digest:
+  `SHA256("qrecon:v2:oracle:ton" || int32(networkId) || int8(workchain) || uint256(contractHash) || uint64(epoch) || uint64(qreconHeight) || uint256(attestationRoot) || uint64(canaryAlertBitmap) || uint64(issuedAt))`.
+  Binding explicit `networkId` (`-3` TON testnet, `-239` TON mainnet) alongside `(workchain, contractHash)` prevents
+  testnet-to-mainnet and cross-instance signature replay even if identical guardians and signers are deployed on both
+  networks.
 - **Replay, staleness, Merkle, and circuit-breaker invariants:**
   - Strict monotonic `epoch`, non-regressing `qreconHeight` and `issuedAt`, staleness TTL `maxAge` (`60..86400 s`,
     recommended `3600 s`), and future-skew cap (`300 s`).

@@ -212,6 +212,46 @@ export function resolveUpstreamBaseUrl(raw?: string): string | null {
   return parsed.origin;
 }
 
+async function readBoundedBytes(
+  response: Response,
+  maxBytes: number,
+  controller: AbortController,
+): Promise<Uint8Array | null> {
+  if (!response.body) {
+    const buf = new Uint8Array(await response.arrayBuffer());
+    return buf.byteLength > maxBytes ? null : buf;
+  }
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        controller.abort();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
+}
+
 async function fetchJsonBounded(url: string, timeoutMs: number): Promise<unknown> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -227,12 +267,16 @@ async function fetchJsonBounded(url: string, timeoutMs: number): Promise<unknown
     const declaredLen = response.headers.get('content-length');
     if (declaredLen !== null) {
       const n = Number(declaredLen);
-      if (!Number.isFinite(n) || n > MAX_UPSTREAM_BYTES) return null;
+      if (!Number.isFinite(n) || n < 0 || n > MAX_UPSTREAM_BYTES) {
+        await response.body?.cancel().catch(() => undefined);
+        controller.abort();
+        return null;
+      }
     }
 
-    const buf = await response.arrayBuffer();
-    if (buf.byteLength > MAX_UPSTREAM_BYTES) return null;
-    const text = new TextDecoder('utf-8', { fatal: true }).decode(buf);
+    const bytes = await readBoundedBytes(response, MAX_UPSTREAM_BYTES, controller);
+    if (!bytes) return null;
+    const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     return JSON.parse(text) as unknown;
   } catch {
     return null;

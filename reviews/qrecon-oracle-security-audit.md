@@ -74,6 +74,16 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 - **Concrete Risk:** Raw Windows Tact compilation inserts the developer's absolute checkout path in line 1 of `.fif`, disclosing local filesystem paths in a public repo.
 - **Specific Fix:** Normalized line 1 of `contracts/build/ExposureOracle_ExposureOracle.fif` to a repository-relative path and verified zero local paths remain across `contracts/build/ExposureOracle_*`, `src/contracts/ExposureOracle.ts`, and `docs/QRECON_NETWORK_SPEC.md`.
 
+### F8 — Cross-network replay when identical init params deploy on TON testnet and mainnet (PR #23 review) — **MEDIUM** — **FIXED**
+- **Location:** `contracts/contracts/exposure_oracle.tact:177-240`
+- **Concrete Risk:** `fromInit` derives the same TON contract address on testnet and mainnet when all init arguments match; binding only `(workchain, contractHash)` would allow testnet-signed roots to replay on mainnet.
+- **Specific Fix:** Added non-zero `networkId: Int as int32` (`-3` TON testnet, `-239` TON mainnet) to `ExposureOracle.init`, `OracleInfo`, and the 121-byte SHA-256 signing digest. Verified via cross-network replay tests in `contracts/tests/exposure_oracle.spec.ts`.
+
+### F9 — Full-body buffering via `response.arrayBuffer()` prior to `MAX_UPSTREAM_BYTES` check (PR #23 review) — **MEDIUM** — **FIXED**
+- **Location:** `api/qrecon-status.ts:215-268`
+- **Concrete Risk:** A chunked or compressed upstream response without `Content-Length` could exhaust serverless memory before the `64 KiB` check ran.
+- **Specific Fix:** Replaced `response.arrayBuffer()` with incremental `readBoundedBytes` streaming over `response.body.getReader()`, cancelling the stream and aborting the fetch the instant accumulated bytes exceed `64 KiB`. Verified via chunked `ReadableStream` cancellation test in `tests/qrecon-status.test.ts`.
+
 ---
 
 ## GA Gate Table
@@ -87,9 +97,11 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 | **F5** (Allowlist schema + SSRF + `peers` stripping on proxy) | MEDIUM | FIXED | Yes — Closed |
 | **F6** (Per-IP firewall rate limit on `/api/qrecon-status`) | LOW | ACCEPTED WITH DOCS | No |
 | **F7** (Local checkout path in generated `.fif` comment) | INFO | FIXED | No — Closed |
+| **F8** (Explicit TON `networkId` binding for cross-network replay) | MEDIUM | FIXED | Yes — Closed |
+| **F9** (Incremental streaming `64 KiB` cap on `/api/qrecon-status`) | MEDIUM | FIXED | Yes — Closed |
 
 **Unanimous-Vote Blockers for Mainnet GA:** `F1` (external cryptographic + Tact smart-contract audit, PQ STARK migration assessment, explicit founder `"MAINNET GO-LIVE APPROVED"`).
-**Unanimous-Vote Blockers for Testnet PR Merge:** `F3`, `F4`, `F5` — **all resolved and verified**.
+**Unanimous-Vote Blockers for Testnet PR Merge:** `F3`, `F4`, `F5`, `F8`, `F9` — **all resolved and verified**.
 
 ---
 
@@ -104,6 +116,8 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 | **F5** | FIXED | `api/qrecon-status.ts:103-239`; `tests/qrecon-status.test.ts` (11/11 passing: SSRF guard, HTML rejection, `peers` stripping, timeout abort, oversized body cap, `503 no-store`). |
 | **F6** | ACCEPTED (DOCUMENTED) | Documented in `docs/SECURITY.md` (`QO-06`) under Vercel Firewall `/api/*` guidance. |
 | **F7** | FIXED | Verified via repository grep confirming zero local paths or private host IDs in tracked diff. |
+| **F8** | FIXED | `contracts/contracts/exposure_oracle.tact` (`networkId: Int as int32` in `init` + 121-byte digest); cross-network replay test in `contracts/tests/exposure_oracle.spec.ts`. |
+| **F9** | FIXED | `api/qrecon-status.ts` (`readBoundedBytes` streaming cancellation); chunked-stream test in `tests/qrecon-status.test.ts` (12/12 passing). |
 
 ---
 
