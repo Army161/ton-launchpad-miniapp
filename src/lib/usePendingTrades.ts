@@ -8,8 +8,14 @@ type Lookup = Extract<TokenLookup, { status: 'ok' }>;
 export const STALE_AFTER_MS = 10 * 60 * 1000;
 
 /**
+ * How long a sell's lower balance must hold before it counts. A sell the curve rejects bounces back to the wallet a few
+ * blocks later (seconds), so a reading that stays low this long is a sale, not a burn waiting to be refunded.
+ */
+export const SELL_SETTLE_MS = 30_000;
+
+/**
  * Pending trades of one kind for this token and holder: loaded from storage on mount, watched against the holder's own
- * balance until confirmed or dismissed. A sell needs the balance drop on two polls in a row: the wallet lowers its
+ * balance until confirmed or dismissed. A sell needs the balance drop to hold for SELL_SETTLE_MS: the wallet lowers its
  * balance when the burn runs, and a sell the curve rejects bounces and the wallet gives the balance back
  * (jetton_wallet.tact, bounced<JettonBurnNotification>), so one low reading is not yet a sale.
  */
@@ -20,6 +26,13 @@ export function usePendingTrades(
   onConfirmed: (t: PendingTrade, l: Lookup) => void,
 ) {
   const [pending, setPending] = useState<PendingTrade[]>([]);
+  // Re-render now and then while a trade is pending, so the notice turns into the stale one with a Dismiss on time.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    if (pending.length === 0) return;
+    const timer = setInterval(() => setTick((n) => n + 1), 30_000);
+    return () => clearInterval(timer);
+  }, [pending.length]);
   const generation = useRef(0);
   const watching = useRef(new Set<string>());
   const onDone = useRef(onConfirmed);
@@ -35,11 +48,15 @@ export function usePendingTrades(
       if (watching.current.has(t.id)) return;
       watching.current.add(t.id);
       setPending((p) => [...p.filter((x) => x.id !== t.id), t]);
-      const need = t.kind === 'sell' ? 2 : 1;
-      let hits = 0;
+      const settle = t.kind === 'sell' ? SELL_SETTLE_MS : 0;
+      let lowSince: number | null = null;
       const check = (l: Lookup) => {
-        hits = l.balance !== null && tradeConfirmed(t, l.balance) ? hits + 1 : 0;
-        return hits >= need;
+        if (l.balance === null || !tradeConfirmed(t, l.balance)) {
+          lowSince = null;
+          return false;
+        }
+        lowSince ??= Date.now();
+        return Date.now() - lowSince >= settle;
       };
       void (async () => {
         const first = await fetchLaunchpadToken(token, holder);
