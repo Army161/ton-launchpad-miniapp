@@ -66,8 +66,8 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 
 ### F6 — Unauthenticated `GET /api/qrecon-status` lacks cross-instance per-IP rate limiting across cold instances — **LOW** — **ACCEPTED WITH DOCS (MITIGATED)**
 - **Location:** `api/qrecon-status.ts:401-470`
-- **Concrete Risk:** Warm serverless instances coalesce concurrent fetches and serve in-instance cached responses (`15 s` full / `5 s` partial) keyed by upstream origin regardless of query string, but distinct cold serverless instances share no cross-instance rate counter (same class as `docs/SECURITY.md` #24).
-- **Specific Fix / Controls:** Endpoint is strictly read-only, holds zero secrets, enforces a `5 s` timeout, streaming `64 KiB` body cap, warm-instance coalescing/caching, and fails safe to `503 no-store`. Covered by the existing recommended Vercel Firewall per-IP rate limit on `/api/*` (~120 req/min).
+- **Concrete Risk:** Warm serverless instances coalesce concurrent fetches and serve in-instance cached responses (`15 s` full / `5 s` partial) keyed by upstream origin regardless of query string, but distinct cold serverless instances share no cross-instance rate counter (same class as `docs/SECURITY.md` #24, which only names `/api/tokens/*`).
+- **Specific Fix / Controls:** Endpoint is strictly read-only, holds zero secrets, enforces a `5 s` timeout, streaming `64 KiB` body cap, warm-instance coalescing/caching, and fails safe to `503 no-store`. Added an explicit Vercel Firewall per-IP rate-limit recommendation covering `/api/qrecon-status` (~120 req/min, or broadening `#24`'s rule to `/api/*`) in `docs/SECURITY.md` (`QO-06`).
 
 ### F7 — Generated Tact `.fif` file embeds local checkout path comment on line 1 (and manual PowerShell rewrite introduced UTF-8 mojibake) — **INFO** — **FIXED**
 - **Location:** `contracts/scripts/sync-wrappers.mjs:25-33`, `contracts/build/ExposureOracle_ExposureOracle.fif:1`
@@ -92,12 +92,12 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 ### F11 — Cache-busting upstream DoS amplification, SSRF port/path/DNS gaps, non-2xx body leak, and `HEAD` body handling — **MEDIUM** — **FIXED**
 - **Location:** `api/qrecon-status.ts:190-223`, `api/qrecon-status.ts:275-278`, `api/qrecon-status.ts:401-470`
 - **Concrete Risk:** (1) Random query strings bypassed CDN `s-maxage=15` and triggered unthrottled upstream requests; (2) `resolveUpstreamBaseUrl` silently dropped non-root paths and permitted arbitrary non-443 ports, `.localdomain`/`.arpa` hosts, and invalid/numeric DNS labels; (3) `!response.ok` returned without cancelling `response.body` (Node `undici` socket leak); (4) `HEAD` wrote JSON bodies via `.json()`.
-- **Specific Fix:** Added per-origin in-instance TTL caching (`15 s` / `5 s`) + in-flight promise coalescing (never caching `503`s), rejected non-default ports / non-root paths / `.localdomain` / `.arpa` / non-RFC-1123 labels / numeric TLDs, cancelled `response.body` on `!response.ok`, and switched `HEAD` responses to header-only `res.status(code).end()`. Verified in `tests/qrecon-status.test.ts`.
+- **Specific Fix:** Added per-origin in-instance TTL caching (`15 s` / `5 s`) + in-flight promise coalescing (never caching `503`s), rejected non-default ports / non-root paths / `.localdomain` / `.arpa` / non-RFC-1123 labels / numeric TLDs, cancelled `response.body` and aborted `controller` on `!response.ok`, and switched `HEAD` responses to header-only `res.status(code).end()`. Verified in `tests/qrecon-status.test.ts`.
 
-### F12 — `ExposureOracle` init lacked `int32` bounds on `networkId` and non-zero `guardian` / `attestationRoot` checks; `QRECON_API_URL` missing from `docs/ENVIRONMENT.md` — **LOW** — **FIXED**
-- **Location:** `contracts/contracts/exposure_oracle.tact:40-43, 239-241, 289`, `docs/ENVIRONMENT.md:37`, `.env.example:26`
-- **Concrete Risk:** Out-of-range `int257` `networkId` crashed `$ExposureOracle$_store` with raw TVM exit 5 instead of `"Invalid networkId"`; a zero-hash `guardian` would permanently brick `PauseOracle`; zero `attestationRoot` could be anchored by a buggy relayer; undocumented `QRECON_API_URL` violated `CLAUDE.md`'s canonical environment map.
-- **Specific Fix:** Enforced `MIN_INT32 <= networkId <= MAX_INT32`, `parseStdAddress(guardian).address != 0`, and `msg.attestationRoot != 0` with explicit error codes and sandbox tests; documented `QRECON_API_URL` in `docs/ENVIRONMENT.md` and `.env.example`.
+### F12 — `ExposureOracle` lacked `XCTOS` exotic-cell rejection in proof/signature parsing, `int32` `networkId` bounds, and non-zero `guardian`/`attestationRoot` checks; `QRECON_API_URL` missing from `docs/ENVIRONMENT.md` — **MEDIUM** — **FIXED**
+- **Location:** `contracts/contracts/exposure_oracle.tact:40-43, 120-126, 248-250, 298, 326-331, 528-532`, `docs/ENVIRONMENT.md:37`, `.env.example:26`
+- **Concrete Risk:** Calling ordinary `beginParse()` (`CTOS`) on a TVM exotic cell in `verify_exposure_inclusion` throws TVM exit 9 instead of returning fail-closed `false`; out-of-range `int257` `networkId` crashed `$ExposureOracle$_store` with raw TVM exit 5; a zero-hash `guardian` would permanently brick `PauseOracle`; zero `attestationRoot` could be anchored by a buggy relayer; undocumented `QRECON_API_URL` violated `CLAUDE.md`'s canonical environment map.
+- **Specific Fix:** Replaced `beginParse()` with TVM `XCTOS` (`parseCellExoticSafe`) in both `verify_exposure_inclusion` (returning `false` cleanly on exotic cells at any depth) and `UpdateOracleRoot` (rejecting exotic signature cells with `"Invalid signature format"`), enforced `MIN_INT32 <= networkId <= MAX_INT32`, `parseStdAddress(guardian).address != 0`, and `msg.attestationRoot != 0`, documented storage-replenishment priority in handler comments and ADR-016, and documented `QRECON_API_URL` in `docs/ENVIRONMENT.md` and `.env.example`. Verified in `contracts/tests/exposure_oracle.spec.ts`.
 
 ---
 
@@ -116,10 +116,10 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 | **F9** (Incremental streaming `64 KiB` cap on `/api/qrecon-status`) | MEDIUM | FIXED | Yes — Closed |
 | **F10** (Active `/api/status`↔`/api/entropy` cross-check + honest `simulated-only` label) | MEDIUM | FIXED | Yes — Closed |
 | **F11** (Warm-instance cache coalescing + strict SSRF port/path/DNS + body cancel + `HEAD`) | MEDIUM | FIXED | Yes — Closed |
-| **F12** (`int32` `networkId` / non-zero `guardian` & `attestationRoot` + `ENVIRONMENT.md`) | LOW | FIXED | No — Closed |
+| **F12** (`XCTOS` exotic-cell guard + `int32` `networkId` / non-zero `guardian` & `attestationRoot` + `ENVIRONMENT.md`) | MEDIUM | FIXED | Yes — Closed |
 
 **Unanimous-Vote Blockers for Mainnet GA:** `F1` (external cryptographic + Tact smart-contract audit, PQ STARK migration assessment, explicit founder `"MAINNET GO-LIVE APPROVED"`).
-**Unanimous-Vote Blockers for Testnet PR Merge:** `F3`, `F4`, `F5`, `F8`, `F9`, `F10`, `F11` — **all resolved and verified**.
+**Unanimous-Vote Blockers for Testnet PR Merge:** `F3`, `F4`, `F5`, `F8`, `F9`, `F10`, `F11`, `F12` — **all resolved and verified**.
 
 ---
 
@@ -138,7 +138,7 @@ Every send path, cryptographic check, getter input, HTTP fetch, environment read
 | **F9** | FIXED | `api/qrecon-status.ts:225-298` (`readBoundedBytes`); chunked-stream cancellation test in `tests/qrecon-status.test.ts`. |
 | **F10** | FIXED | `api/qrecon-status.ts:340-399`; mismatch & `simulated-only` tests in `tests/qrecon-status.test.ts`. |
 | **F11** | FIXED | `api/qrecon-status.ts:190-223, 275-278, 401-470`; SSRF, coalescing/cache, `HEAD`, and non-2xx cancel tests in `tests/qrecon-status.test.ts`. |
-| **F12** | FIXED | `contracts/contracts/exposure_oracle.tact:40-43, 239-241, 289`, `docs/ENVIRONMENT.md:37`, `.env.example:26`; init & zero-root tests in `contracts/tests/exposure_oracle.spec.ts`. |
+| **F12** | FIXED | `contracts/contracts/exposure_oracle.tact` (`parseCellExoticSafe` / `XCTOS`, `MIN_INT32..MAX_INT32`, non-zero `guardian`/`attestationRoot`), `docs/ENVIRONMENT.md:37`, `.env.example:26`; exotic-cell (depth 0, depth 1, sig), init & zero-root tests in `contracts/tests/exposure_oracle.spec.ts`. |
 
 ---
 

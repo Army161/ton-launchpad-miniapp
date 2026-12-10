@@ -137,7 +137,7 @@ Benchmarked on Python `cryptography 50.0.2` / `OpenSSL 4.0.3` (100-iteration ave
 | Layer | Runs on `qrecon-public-testnet-1` Today | Requires `qrecon-testnet-2` / Height-Gated Upgrade | Requires Mainnet / Economic / Audit / Legal Gates |
 |---|---|---|---|
 | **Node & Explorer** | Indexed disk-backed storage + LRU cache, safe DOM Explorer + CSP, mempool DoS caps, Arti/Tor `.onion` read proxy, Vercel `/api/qrecon-status` proxy | Typed v2 tx envelope, `key_id` compact blocks, `0x00`/`0x01` Merkle roots, strict `entropy_provenance` consensus checks, commit-reveal beacon | Independent multi-operator validators (≥4–7 distinct operators), BFT finality (2/3 ML-DSA quorum), HSM/KMS validator key custody |
-| **Core & Tier 2 Modules** | Off-chain Canary watcher prototype, `/v1/*` read API & MCP shim over `testnet-1`, TON testnet `ExposureOracle` (`exposure_oracle.tact`), Risk Index off-chain worker | On-chain `ATTEST_EXPOSURE`, `CANARY_*` + `SIREN_TRIGGER`, `ENTROPY_HARVEST`, `PLAYBOOK_*`, `AGENT_*`, `RISK_INDEX_PUBLISH`, `INFRA_*`, `CHANNEL_*`, `ZK_ATTESTATION` | External cryptographic & smart-contract audits, legal counsel sign-off on economic flows, staking/slashing parameters, founder `"MAINNET GO-LIVE APPROVED"` |
+| **Core & Tier 2 Modules** | Off-chain Canary watcher prototype, `/v1/*` read API & MCP shim over `testnet-1`, TON testnet `ExposureOracle` (`exposure_oracle.tact` — built & sandbox-verified, pending live TON testnet deployment), Risk Index off-chain worker | On-chain `ATTEST_EXPOSURE`, `CANARY_*` + `SIREN_TRIGGER`, `ENTROPY_HARVEST`, `PLAYBOOK_*`, `AGENT_*`, `RISK_INDEX_PUBLISH`, `INFRA_*`, `CHANNEL_*`, `ZK_ATTESTATION` | External cryptographic & smart-contract audits, legal counsel sign-off on economic flows, staking/slashing parameters, founder `"MAINNET GO-LIVE APPROVED"` |
 
 ---
 
@@ -158,6 +158,10 @@ def merkle_leaf(item_bytes: bytes) -> bytes:
 def merkle_root_v2(leaves: list[bytes]) -> bytes:
     if not leaves:
         return EMPTY_ROOT
+    # Canonical uniqueness invariant: epoch exposure trees MUST deduplicate to at
+    # most one latest attestation leaf per unique (target_chain, canonical_subject)
+    # sorted by addressHash ascending so sibling == current can never occur legally
+    # (consistent with TON ExposureOracle CVE-2012-2459 self-duplication rejection).
     layer = [merkle_leaf(x) for x in leaves]
     while len(layer) > 1:
         nxt = []
@@ -228,8 +232,8 @@ Addresses upgrade from `q` + 20 bytes (`testnet-1`) to **`q2` + 32 bytes hex (25
 ```
 
 *Consensus Validation Rules:*
-1. `target_chain` $\in$ `{"btc", "eth", "xrpl", "sol", "ton", "base"}`; `score` $\in [0, 100]$; `grade` MUST match score bands (`A`: 0–19, `B`: 20–39, `C`: 40–59, `D`: 60–79, `F`: 80–100).
-2. If `inconclusive == true`, `grade` MUST be `"U"` (prevents false-green grades during upstream RPC outages).
+1. `target_chain` $\in$ `{"btc", "eth", "xrpl", "sol", "ton", "base"}`; `score` $\in [0, 100]$.
+2. When `inconclusive == false`, `grade` MUST match deterministic score bands (`A`: 0–19, `B`: 20–39, `C`: 40–59, `D`: 60–79, `F`: 80–100); when `inconclusive == true`, score-band mapping is exempt and `grade` MUST be `"U"` regardless of `score` (preventing false-green grades during upstream RPC outages).
 3. `subject_mode == "commitment_only"` anchors only `subject_commitment` (`subject: null`) for privacy-sensitive assessments.
 4. Defense-in-depth ingestion filter MUST reject any payload matching BIP-39 mnemonic patterns, WIF prefixes (`5/K/L`), `xprv`/`tprv`, or raw 64-hex private key markers.
 5. `signer_agent_id` MUST resolve to an `ACTIVE` registered agent holding capability `attest:write`.
@@ -320,7 +324,7 @@ Addresses upgrade from `q` + 20 bytes (`testnet-1`) to **`q2` + 32 bytes hex (25
 1. On **non-epoch blocks** (`height % 100 != 1`), `entropy_provenance` MUST be `[]` and `quantum_contribution` MUST be `""`.
 2. On **epoch-start blocks** (`height % 100 == 1`), `len(entropy_provenance)` MUST be in `[1, 4]` and `source` MUST belong to the allowlist `{"ibm-hardware", "ionq-hardware", "quantinuum-hardware", "qiskit-aer-sim", "numpy-simulator"}`.
 3. Whenever `is_hardware == true`, `job_id` MUST match `^[a-zA-Z0-9_-]{8,64}$`, `monobit_ratio` MUST lie in `[0.45, 0.55]`, and both NIST SP 800-90B health tests (`RCT`, `APT`) MUST pass.
-4. **Commit-Reveal Beacon:** Epoch $e$'s proposer commits `SHA3-256(quantum_contribution_e || harvest_id)` 10 blocks before epoch start and reveals at `e*100 + 1`; missing reveal falls back deterministically to `H("fallback", prev.beacon, prev.hash)` labeled `simulated-fallback`.
+4. **Multi-Validator Commit-Reveal Beacon & Withholding Penalty:** All $K$ active validators commit `SHA3-256(quantum_contribution_{e,v} || harvest_id_{e,v})` 10 blocks before epoch start and reveal at `e*100 + 1`, with the epoch beacon mixing all revealed contributions sorted by `validator_key_id` (plus an optional deterministic sequential delay / VDF post-mix). Missing a committed reveal is **not** a free choice: on `testnet-2`, consensus records an auditable `MISSED_REVEAL` fault and forfeits the validator's next epoch proposer slot (and triggers slashing/jailing in Phase 3 BFT mainnet). Only if **every** committed validator fails to reveal does the beacon fall back to `H("fallback", prev.beacon, prev.hash)` labeled `simulated-fallback`. *(Transparency note: a single-proposer commit-reveal with deterministic fallback retains 1-bit withholding bias; multi-validator commit-reveal + withholding penalty is mandatory before claiming full anti-grinding resistance.)*
 5. **Verified Real IBM Quantum Job IDs:**
    - **`dc7bqi5hdvas73btrth0`** — `ibm_kingston`, harvested `2026-12-01T12:27:24Z`, `monobit_ratio: 0.49952`, active on **live `qrecon-public-testnet-1`** (`24` epochs).
    - **`db6ootslf4us73c5mq9g`** — `ibm_fez`, harvested `2026-10-13T01:42:24Z`, `monobit_ratio: 0.50366`, archived local devnet run.
@@ -430,7 +434,8 @@ All responses emit `X-QRECON-Chain-Id`, `X-QRECON-Network-Type: testnet`, `X-QRE
 Implemented in `api/qrecon-status.ts` (tested by 16 Vitest tests in `tests/qrecon-status.test.ts`):
 - Read-only (`GET`/`HEAD` only; `405` otherwise, with `HEAD` returning headers and no body), zero secrets, zero `VITE_*` exposure.
 - Queries public QRECON testnet `/api/status` and `/api/entropy` with a `5 s` abort timeout, `redirect: 'error'`, incremental `ReadableStream` `64 KiB` cap, strict SSRF origin validation (HTTPS, default `:443`, root path, public DNS labels, no IP/local/internal/arpa hosts), non-2xx body cancellation, in-instance TTL caching (`15 s` full / `5 s` partial) with in-flight coalescing keyed by upstream origin (blocking cache-busting DoS amplification), and strict allowlist parsing (stripping internal loopback `peers`).
-- Actively cross-checks `/api/entropy` against `/api/status` (`crossChecked: true` only when all four entropy counters match identically; otherwise degrades to `partial: true`, `s-maxage=5`), labels `provenanceLevel` honestly (`operator-attested-qpu` only when `hardwareSeededEpochs > 0`, otherwise `simulated-only`), and fails safe to HTTP `503` (`Cache-Control: no-store`, `Retry-After: 5`) without caching errors.
+- Actively cross-checks `/api/entropy` against `/api/status`: when `/api/status` succeeds and `/api/entropy` matches identically, returns **HTTP `200`** (`partial: false, entropy.crossChecked: true, Cache-Control: s-maxage=15, stale-while-revalidate=30`); when `/api/status` succeeds but `/api/entropy` is unavailable, fails validation, or disagrees with `/api/status`, returns **HTTP `200`** with `partial: true, entropy.crossChecked: false` (`Cache-Control: s-maxage=5, stale-while-revalidate=15`) using `status.quantum` counts. Labels `provenanceLevel` honestly (`operator-attested-qpu` only when `hardwareSeededEpochs > 0`, otherwise `simulated-only`).
+- Reserves **HTTP `503`** (`Cache-Control: no-store`, `Retry-After: 5`) with `{ ok: false, degraded: true, readiness: "testnet", ... }` (uncached) for `/api/status` outage/timeout/schema failure or invalid `QRECON_API_URL` configuration, never inventing chain metrics.
 
 ### 6.3 MCP Server Tool Manifest (`qrecon-mcp`, Streamable-HTTP & `stdio`)
 
@@ -481,7 +486,11 @@ Read-only tools require zero auth and operate identically over HTTPS or Tor/Arti
     $$\texttt{SHA256}(\texttt{"qrecon:v2:oracle:ton"} \parallel \text{int32(networkId)} \parallel \text{int8(workchain)} \parallel \text{uint256(contractHash)} \parallel \text{uint64(epoch)} \parallel \text{uint64(qreconHeight)} \parallel \text{uint256(attestationRoot)} \parallel \text{uint64(canaryAlertBitmap)} \parallel \text{uint64(issuedAt)})$$
     (where `networkId` is the explicit TON global ID, e.g. `-3` testnet or `-239` mainnet, preventing cross-network replay even when identical guardians and signers are deployed on both networks).
   - Enforces strict epoch monotonicity, non-regressing `qreconHeight` and `issuedAt`, staleness TTL (`maxAge`, recommended `3600 s`), future-skew cap (`300 s`), and a guardian-only emergency pause circuit breaker that fails closed on `is_fresh()` / `verify_exposure_inclusion()` while **never** silencing an active `is_siren_active()`.
-  - Exposes `verify_exposure_inclusion(addressHash, score, grade, attestationTimestamp, proof)` implementing `0x00` leaf / `0x01` internal node SHA-256 Merkle verification with odd-node self-duplication rejection (mitigating CVE-2012-2459) and `MAX_MERKLE_DEPTH = 32`.
+  - Exposes `verify_exposure_inclusion(addressHash, score, grade, attestationTimestamp, proof)` implementing `0x00`/`0x01` domain-separated SHA-256 Merkle verification up to `MAX_MERKLE_DEPTH = 32` with `XCTOS` exotic-cell rejection and odd-node self-duplication rejection (`sibling != current`, mitigating CVE-2012-2459). Exact byte-for-byte big-endian TON encoding:
+    - **`addressHash` (`uint256`, 32 B):** `SHA256(UTF8(lowercase(target_chain) + ":" + canonical_subject))` (big-endian unsigned 256-bit integer). Epoch TON trees MUST deduplicate to at most one latest leaf per unique `addressHash` (sorted ascending) so no duplicate leaves exist.
+    - **Leaf hash (`57 B` = 456 bits):** `SHA256(0x00 || ASCII("qrecon:v2:leaf") [14 B] || uint256_be(addressHash) [32 B] || uint8(score) [1 B] || uint8(ascii_grade) [1 B] || uint64_be(attestationTimestamp) [8 B])`, where `ascii_grade` $\in \{65\text{ ('A')}, 66\text{ ('B')}, 67\text{ ('C')}, 68\text{ ('D')}, 70\text{ ('F')}, 85\text{ ('U')}\}$.
+    - **Internal node hash (`65 B` = 520 bits):** `SHA256(0x01 || uint256_be(left) [32 B] || uint256_be(right) [32 B])`, promoting odd nodes directly without self-duplication.
+    - **Proof encoding:** `null` for a single-leaf tree, or a singly linked chain of ordinary TVM cells (exotic cells fail closed to `false` via `XCTOS`) each containing `1-bit isRightSibling || 256-bit siblingHash || optional next ref`.
   - Explicitly labeled **`hybrid-classical-bridge-sig`** (`testnet`); upgradeable to STARK-of-ML-DSA quorum verification once Tier 2 #11 reaches production maturity.
 - **Classical Fallback:** Off-chain `GET /v1/oracle/epoch/{epoch}` verified directly with ML-DSA-65 by clients.
 - **Kill Criteria:** Automatic staleness freeze (`maxAge = 3600 s`) + guardian pause circuit breaker on relayer quorum split or upstream halt $> 30\text{ min}$.

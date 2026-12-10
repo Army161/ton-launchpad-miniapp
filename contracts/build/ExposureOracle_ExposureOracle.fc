@@ -558,6 +558,10 @@ builder $ExposureOracle$_store(builder build_0, (int, slice, int, int, int, cell
     return ($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt);
 }
 
+(slice, int) $global_parseCellExoticSafe(cell $c) impure asm """
+    XCTOS
+""";
+
 int $global_isValidScoreGrade(int $score, int $grade) impure inline_ref {
     if (( (($score < 0)) ? (true) : (($score > 100)) )) {
         return false;
@@ -658,16 +662,21 @@ int $global_computeOracleSigningHash(int $networkId, slice $oracleAddress, int $
             var $fresh$ret_46 = false;
             return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_46);
         }
-        slice $step = $Cell$_fun_beginParse(__tact_not_null($cursor));
-        if (( (($Slice$_fun_bits($step) != 257)) ? (true) : (($Slice$_fun_refs($step) > 1)) )) {
+        var ($parsedStep'slice, $parsedStep'isExotic) = $global_parseCellExoticSafe(__tact_not_null($cursor));
+        if ($parsedStep'isExotic) {
             var $fresh$ret_47 = false;
             return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_47);
+        }
+        slice $step = $parsedStep'slice;
+        if (( (($Slice$_fun_bits($step) != 257)) ? (true) : (($Slice$_fun_refs($step) > 1)) )) {
+            var $fresh$ret_48 = false;
+            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_48);
         }
         int $isRightSibling = $step~$Slice$_fun_loadBool();
         int $sibling = $step~load_uint(256);
         if (($sibling == $current)) {
-            var $fresh$ret_48 = false;
-            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_48);
+            var $fresh$ret_49 = false;
+            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_49);
         }
         if ($isRightSibling) {
             $current = $global_computeMerkleNodeHash($current, $sibling);
@@ -681,8 +690,8 @@ int $global_computeOracleSigningHash(int $networkId, slice $oracleAddress, int $
         }
         $depth = $depth + 1;
     }
-    var $fresh$ret_49 = ($current == $self'attestationRoot);
-    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_49);
+    var $fresh$ret_50 = ($current == $self'attestationRoot);
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_50);
 }
 
 ;;
@@ -805,10 +814,10 @@ _ %verify_exposure_inclusion(int $addressHash, int $score, int $grade, int $atte
         while (($i < $self'signerCount)) {
             cell $sigCellOpt = __tact_dict_get_uint_cell($msg'signatures, 8, $i);
             if ((~ null?($sigCellOpt))) {
-                slice $sigSlice = $Cell$_fun_beginParse(__tact_not_null($sigCellOpt));
-                throw_unless(35314, ( (($Slice$_fun_bits($sigSlice) == 512)) ? (($Slice$_fun_refs($sigSlice) == 0)) : (false) ));
+                var ($parsedSig'slice, $parsedSig'isExotic) = $global_parseCellExoticSafe(__tact_not_null($sigCellOpt));
+                throw_unless(35314, ( (( ((~ $parsedSig'isExotic)) ? (($Slice$_fun_bits($parsedSig'slice) == 512)) : (false) )) ? (($Slice$_fun_refs($parsedSig'slice) == 0)) : (false) ));
                 int $pk = __tact_not_null(__tact_dict_get_uint_uint($self'signers, 8, $i, 256));
-                throw_unless(48401, $global_checkSignature($digest, $sigSlice, $pk));
+                throw_unless(48401, $global_checkSignature($digest, $parsedSig'slice, $pk));
                 $validCount = $validCount + 1;
             }
             $i = $i + 1;

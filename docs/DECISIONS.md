@@ -220,13 +220,16 @@ buy-and-burn).
     monotonic `epoch`, non-regressing `qreconHeight` and `issuedAt`, staleness TTL `maxAge` (`60..86400 s`, recommended
     `3600 s`), and future-skew cap (`300 s`) enforced on every `UpdateOracleRoot`.
   - `verify_exposure_inclusion` verifies `0x00` leaf / `0x01` internal-node SHA-256 Merkle branches up to depth 32,
-    rejects odd-node self-duplication (`sibling == current`, mitigating CVE-2012-2459), validates score/grade bands and
-    integer bounds, and fails closed when uninitialized, paused, or expired.
+    rejects exotic proof cells via TVM `XCTOS` before ordinary parsing, rejects odd-node self-duplication
+    (`sibling == current`, mitigating CVE-2012-2459), validates score/grade bands and integer bounds, and fails closed
+    when uninitialized, paused, or expired.
   - Guardian (`PauseOracle` / `UnpauseOracle`) has zero financial withdrawal or root-forging authority and can never
     silence an active Canary Siren (`is_siren_active()` stays `true` even while paused).
-  - Unused gas is returned cleanly to permissionless submitters (`nativeReserve(..., ReserveAtMost)` +
-    `SendRemainingBalance | SendIgnoreErrors`), proven in sandbox even when 10 years of storage-rent decay has depleted
-    contract balance below `ORACLE_MIN_STORAGE`.
+  - Unused gas is returned to submitters (`nativeReserve(..., ReserveAtMost)` + `SendRemainingBalance | SendIgnoreErrors`)
+    with **storage-replenishment priority**: if prolonged storage rent depleted contract balance below
+    `ORACLE_MIN_STORAGE` (`0.05 TON`), `ReserveAtMost` retains up to `ORACLE_MIN_STORAGE` first so urgent updates and
+    pauses still commit (consuming the remaining TON with no refund or acknowledgement comment), proven in sandbox on a
+    10-year storage-rent-depleted 10-of-10 contract.
 - **Read-only status proxy (`GET /api/qrecon-status`):** Strictly allowlists validated public fields from QRECON public
   testnet `/api/status` and `/api/entropy`, actively cross-checks `/api/entropy` against `/api/status` (`partial: true`
   on mismatch), labels `provenanceLevel` honestly (`simulated-only` when hardware count is zero), strips internal

@@ -1,9 +1,9 @@
 # Tact compilation report
 Contract: ExposureOracle
-BoC Size: 2689 bytes
+BoC Size: 2704 bytes
 
 ## Structures (Structs and Messages)
-Total structures: 18
+Total structures: 19
 
 ### DataSize
 TL-B: `_ cells:int257 bits:int257 refs:int257 = DataSize`
@@ -72,6 +72,10 @@ Signature: `OracleUnpausedEvent{queryId:uint64,unpausedAt:uint64}`
 ### OracleInfo
 TL-B: `_ networkId:int32 guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = OracleInfo`
 Signature: `OracleInfo{networkId:int32,guardian:address,threshold:uint8,signerCount:uint8,maxAge:uint32,paused:bool,hasRoot:bool,epoch:uint64,qreconHeight:uint64,attestationRoot:uint256,canaryAlertBitmap:uint64,issuedAt:uint64,updatedAt:uint64}`
+
+### ParsedCellRaw
+TL-B: `_ slice:^slice isExotic:bool = ParsedCellRaw`
+Signature: `ParsedCellRaw{slice:^slice,isExotic:bool}`
 
 ### ExposureOracle$Data
 TL-B: `_ networkId:int32 guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 signers:dict<uint8, uint256> paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = ExposureOracle`

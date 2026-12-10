@@ -606,7 +606,12 @@ PROGRAM{
       }>
       s0 s2 XCHG
       __tact_not_null INLINECALLDICT
-          CTOS
+          XCTOS
+      IFJMP:<{
+        3 BLKDROP
+        FALSE
+        RETALT
+      }>
       DUP
           SBITS
       257 PUSHINT
@@ -869,12 +874,18 @@ PROGRAM{
         NOT
         IF:<{
           __tact_not_null INLINECALLDICT
-              CTOS
+              XCTOS
           35314 PUSHINT
-          OVER
-              SBITS
-          9 PUSHPOW2
-          EQUAL
+          SWAP
+          NOT
+          IF:<{
+            OVER
+                SBITS
+            9 PUSHPOW2
+            EQUAL
+          }>ELSE<{
+            FALSE
+          }>
           IF:<{
             OVER
                 SREFS

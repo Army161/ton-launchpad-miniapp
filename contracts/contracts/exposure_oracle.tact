@@ -114,6 +114,16 @@ struct OracleInfo {
     updatedAt: Int as uint64;
 }
 
+// Safe cell parser using TVM XCTOS so exotic cells (PrunedBranch, Library,
+// MerkleProof, MerkleUpdate) are detected cleanly instead of throwing exit 9
+// inside ordinary CTOS (`beginParse()`).
+struct ParsedCellRaw {
+    slice: Slice;
+    isExotic: Bool;
+}
+
+asm fun parseCellExoticSafe(c: Cell): ParsedCellRaw { XCTOS }
+
 // ─── Pure cryptographic helpers ──────────────────────────────────────────────
 
 // Validates exposure score [0, 100] and deterministic grade band mapping:
@@ -318,10 +328,13 @@ contract ExposureOracle {
         while (i < self.signerCount) {
             let sigCellOpt: Cell? = msg.signatures.get(i);
             if (sigCellOpt != null) {
-                let sigSlice: Slice = sigCellOpt!!.beginParse();
-                require(sigSlice.bits() == 512 && sigSlice.refs() == 0, "Invalid signature format");
+                let parsedSig: ParsedCellRaw = parseCellExoticSafe(sigCellOpt!!);
+                require(
+                    !parsedSig.isExotic && parsedSig.slice.bits() == 512 && parsedSig.slice.refs() == 0,
+                    "Invalid signature format",
+                );
                 let pk: Int = self.signers.get(i)!!;
-                require(checkSignature(digest, sigSlice, pk), "Invalid signature");
+                require(checkSignature(digest, parsedSig.slice, pk), "Invalid signature");
                 validCount += 1;
             }
             i += 1;
@@ -347,9 +360,11 @@ contract ExposureOracle {
         }.toCell());
 
         // Preserve existing contract balance (at least ORACLE_MIN_STORAGE) and
-        // refund unused gas to the submitting relayer. Using ReserveAtMost +
-        // SendIgnoreErrors ensures urgent Siren updates still commit even if
-        // long-term storage rent depleted the contract below ORACLE_MIN_STORAGE.
+        // refund unused gas to the submitting relayer. Storage-replenishment
+        // exception: if storage rent depleted balance below ORACLE_MIN_STORAGE,
+        // `ReserveAtMost` retains up to ORACLE_MIN_STORAGE first (consuming the
+        // remaining TON) and `SendIgnoreErrors` lets the state update commit
+        // without a refund or acknowledgement comment.
         let keep: Int = max(myBalance() - ctx.value, ORACLE_MIN_STORAGE);
         nativeReserve(keep, ReserveAtMost);
         send(SendParameters{
@@ -373,6 +388,9 @@ contract ExposureOracle {
             pausedAt: now(),
         }.toCell());
 
+        // Same storage-replenishment priority as UpdateOracleRoot: if balance
+        // was depleted below ORACLE_MIN_STORAGE, reserve consumes the remainder
+        // and no refund/acknowledgement comment is sent.
         let keep: Int = max(myBalance() - ctx.value, ORACLE_MIN_STORAGE);
         nativeReserve(keep, ReserveAtMost);
         send(SendParameters{
@@ -396,6 +414,7 @@ contract ExposureOracle {
             unpausedAt: now(),
         }.toCell());
 
+        // Same storage-replenishment priority as UpdateOracleRoot/PauseOracle.
         let keep: Int = max(myBalance() - ctx.value, ORACLE_MIN_STORAGE);
         nativeReserve(keep, ReserveAtMost);
         send(SendParameters{
@@ -513,7 +532,11 @@ contract ExposureOracle {
             if (depth >= MAX_MERKLE_DEPTH) {
                 return false;
             }
-            let step: Slice = cursor!!.beginParse();
+            let parsedStep: ParsedCellRaw = parseCellExoticSafe(cursor!!);
+            if (parsedStep.isExotic) {
+                return false;
+            }
+            let step: Slice = parsedStep.slice;
             if (step.bits() != 257 || step.refs() > 1) {
                 return false;
             }

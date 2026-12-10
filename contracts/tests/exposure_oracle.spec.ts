@@ -6,7 +6,7 @@
  */
 import { createHash } from 'node:crypto';
 import { Blockchain, SandboxContract, TreasuryContract } from '@ton/sandbox';
-import { Address, beginCell, Cell, Dictionary, toNano } from '@ton/core';
+import { Address, beginCell, BitBuilder, Cell, Dictionary, toNano } from '@ton/core';
 import { KeyPair, keyPairFromSeed, sign } from '@ton/crypto';
 import '@ton/test-utils';
 import { findTransaction } from '@ton/test-utils';
@@ -582,6 +582,20 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             );
             const r5 = await submitRoot({ epoch: 1n, attestationRoot: root, signatures: sigWithRef });
             expect(r5.transactions).toHaveTransaction({
+                to: oracle.address,
+                success: false,
+                exitCode: OE['Invalid signature format'],
+            });
+
+            // 6. Exotic Library cell in signatures map rejects cleanly with Invalid signature format (not TVM exit 9)
+            const exoticBits = new BitBuilder(8 + 256);
+            exoticBits.writeUint(2, 8); // TVM Library exotic cell type = 2
+            exoticBits.writeBuffer(Buffer.alloc(32, 0xab));
+            const exoticSigCell = new Cell({ exotic: true, bits: exoticBits.build() });
+            const exoticSigs = buildSignatureDict(digest, [{ index: 0, keyPair: validatorKeys[0] }]);
+            exoticSigs.set(1, exoticSigCell);
+            const r6 = await submitRoot({ epoch: 1n, attestationRoot: root, signatures: exoticSigs });
+            expect(r6.transactions).toHaveTransaction({
                 to: oracle.address,
                 success: false,
                 exitCode: OE['Invalid signature format'],
@@ -1260,6 +1274,37 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
                     GRADE_C,
                     ts,
                     encodeProofCell(tree3.proofs[0]),
+                ),
+            ).toBe(false);
+
+            // Attack 8: exotic proof cells (Library exotic cell at depth 0 and nested at depth 1)
+            // return false cleanly via XCTOS instead of throwing TVM exit 9 in CTOS.
+            const exoticProofBits = new BitBuilder(8 + 256);
+            exoticProofBits.writeUint(2, 8); // TVM Library exotic cell
+            exoticProofBits.writeBuffer(Buffer.alloc(32, 0xcd));
+            const exoticCell = new Cell({ exotic: true, bits: exoticProofBits.build() });
+            expect(
+                await oracle.getVerifyExposureInclusion(
+                    three[0].addr,
+                    three[0].score,
+                    three[0].grade,
+                    ts,
+                    exoticCell,
+                ),
+            ).toBe(false);
+
+            const nestedExoticProof = beginCell()
+                .storeBit(true)
+                .storeUint(addrHash('nested-exotic-sibling'), 256)
+                .storeRef(exoticCell)
+                .endCell();
+            expect(
+                await oracle.getVerifyExposureInclusion(
+                    three[0].addr,
+                    three[0].score,
+                    three[0].grade,
+                    ts,
+                    nestedExoticProof,
                 ),
             ).toBe(false);
         });

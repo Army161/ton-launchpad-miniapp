@@ -274,6 +274,7 @@ async function fetchJsonBounded(url: string, timeoutMs: number): Promise<unknown
     });
     if (!response.ok) {
       await response.body?.cancel().catch(() => undefined);
+      controller.abort();
       return null;
     }
 

@@ -223,12 +223,14 @@ describe('GET /api/qrecon-status', () => {
     expect(JSON.stringify(answer.body)).not.toContain('peers');
   });
 
-  it('degrades partially with shorter cache and cancels non-2xx bodies when /api/entropy fails while /api/status succeeds', async () => {
+  it('degrades partially with shorter cache and cancels/aborts non-2xx bodies when /api/entropy fails while /api/status succeeds', async () => {
     let errorBodyCancelled = false;
+    let entropySignal: AbortSignal | undefined;
     vi.stubGlobal(
       'fetch',
-      vi.fn((url: string) => {
+      vi.fn((url: string, init?: RequestInit) => {
         if (url.endsWith('/api/status')) return Promise.resolve(jsonResponse(VALID_UPSTREAM_STATUS));
+        entropySignal = init?.signal ?? undefined;
         const errStream = new ReadableStream<Uint8Array>({
           start(controller) {
             controller.enqueue(new TextEncoder().encode('upstream error'));
@@ -245,6 +247,7 @@ describe('GET /api/qrecon-status', () => {
     expect(answer.status).toBe(200);
     expect(answer.headers['cache-control']).toBe('s-maxage=5, stale-while-revalidate=15');
     expect(errorBodyCancelled).toBe(true);
+    expect(entropySignal?.aborted).toBe(true);
     expect(answer.body).toMatchObject({
       ok: true,
       degraded: false,
