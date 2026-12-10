@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchLaunchpadToken, waitForToken, type TokenLookup } from './launchpadApi';
 import {
   addPendingTrade,
+  belongsToView,
   listPendingTrades,
   PENDING_MAX_AGE_MS,
   removePendingTrade,
@@ -44,6 +45,8 @@ export function usePendingTrades(
   const watching = useRef(new Set<string>());
   // Trades storage refused to save (private mode, full quota): watched from memory until they land, are dismissed or expire.
   const memOnly = useRef(new Set<string>());
+  // The token and wallet this hook watches right now; null once the page unmounts or the wallet changes.
+  const active = useRef<{ token: string; holder: string; gen: number } | null>(null);
   const onDone = useRef(onConfirmed);
   onDone.current = onConfirmed;
 
@@ -81,6 +84,8 @@ export function usePendingTrades(
         }
         watching.current.delete(t.id);
         if (generation.current !== gen) return; // stale loop (unmounted or re-keyed): leave state alone
+        // Dismissed while the last read was in flight: let it go quietly, never report it as confirmed.
+        if (done && !stillPending()) done = null;
         memOnly.current.delete(t.id);
         if (!done) {
           // Gone from storage (another tab confirmed it), dismissed, or expired. Drop it from state too.
@@ -97,19 +102,28 @@ export function usePendingTrades(
 
   useEffect(() => {
     const gen = ++generation.current;
+    active.current = holder ? { token, holder, gen } : null;
     watching.current.clear();
     setPending([]);
     if (holder) for (const t of listPendingTrades({ token, holder })) watch(t, gen);
     return () => {
       generation.current++;
+      active.current = null;
     };
   }, [token, holder, watch]);
 
-  /** Records a trade the wallet just accepted and starts watching it. */
+  /**
+   * Records a trade the wallet just accepted and starts watching it. The wallet can answer after the user switched
+   * wallets or left the page: the trade is still saved for its own wallet, but it is watched (and reported) only by
+   * the view it belongs to.
+   */
   const track = useCallback(
     (t: PendingTrade) => {
-      if (!addPendingTrade(t)) memOnly.current.add(t.id);
-      watch(t, generation.current);
+      const saved = addPendingTrade(t);
+      const view = active.current;
+      if (!view || !belongsToView(t, view)) return;
+      if (!saved) memOnly.current.add(t.id);
+      watch(t, view.gen);
     },
     [watch],
   );

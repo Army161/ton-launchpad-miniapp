@@ -145,19 +145,10 @@ export function TokenDetail() {
           <h2 className="section-title">Links</h2>
           <div className={styles.links}>
             {token.links.map(({ key, url }) => (
-              <a
-                key={key}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer nofollow ugc"
-                className={styles.linkPill}
-                onClick={(e) => {
-                  e.preventDefault();
-                  setLeaving(url);
-                }}
-              >
+              // A button, not a link: middle-click or "open in new tab" must not skip the notice (SECURITY #42).
+              <button key={key} type="button" className={styles.linkPill} onClick={() => setLeaving(url)}>
                 {LINK_LABELS[key].label} <IconExternal size={14} />
-              </a>
+              </button>
             ))}
           </div>
           <span className={styles.linksNote}>Links are added by the creator and are not checked by TON Launchpad.</span>

@@ -90,6 +90,14 @@ export function listPendingTrades(filter: { token?: string; holder?: string } = 
   );
 }
 
+/** Whether a trade belongs to the token and wallet a page is watching now (null: the page is gone or re-keyed). */
+export function belongsToView(
+  t: Pick<PendingTrade, 'token' | 'holder'>,
+  view: { token: string; holder: string } | null,
+): boolean {
+  return view !== null && view.token === t.token && view.holder === t.holder;
+}
+
 /** Buy: the balance rose by at least the minimum out. Sell: it fell by at least the amount sold. */
 export function tradeConfirmed(t: PendingTrade, currentBalance: bigint): boolean {
   const amount = BigInt(t.amount);

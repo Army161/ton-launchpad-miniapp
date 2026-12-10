@@ -88,7 +88,7 @@ export function Profile() {
             <IconChart size={24} />
           </span>
           <div className={styles.infoText}>
-            <span className={styles.infoLabel}>Invite link · you earn {CONFIG.referrerFeeShare}% of the fee on buys made through it</span>
+            <span className={styles.infoLabel}>Invite link · you earn {CONFIG.referrerFeeShare}% of the fee on buys made through it (a share under 0.0005 TON is not paid, so buys under about 0.125 TON earn nothing)</span>
             <span className={styles.mono} style={{ wordBreak: 'break-all' }}>{invite}</span>
             <button type="button" className="btn-ghost" onClick={copyInvite}>Copy invite link</button>
           </div>

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   addPendingTrade,
+  belongsToView,
   listPendingTrades,
   newQueryId,
   PENDING_KEY,
@@ -130,5 +131,22 @@ describe('newQueryId', () => {
       expect(id).toBeGreaterThan(0n);
       expect(id).toBeLessThan(1n << 64n);
     }
+  });
+});
+
+describe('belongsToView', () => {
+  const t = { token: 'EQtoken', holder: 'UQwallet' };
+
+  it('accepts a trade for the token and wallet on screen', () => {
+    expect(belongsToView(t, { token: 'EQtoken', holder: 'UQwallet' })).toBe(true);
+  });
+
+  it('rejects a late wallet answer after the user switched wallets or tokens', () => {
+    expect(belongsToView(t, { token: 'EQtoken', holder: 'UQother' })).toBe(false);
+    expect(belongsToView(t, { token: 'EQother', holder: 'UQwallet' })).toBe(false);
+  });
+
+  it('rejects it once the page is gone', () => {
+    expect(belongsToView(t, null)).toBe(false);
   });
 });
