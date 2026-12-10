@@ -77,7 +77,11 @@ until its pull request is merged on the founder's ask.
 | Independent contract audit | P1 before real volume | SECURITY #12 |
 | Prove on-chain STON.fi graduation on testnet | P0 | ADR-009 built and sandbox-tested; needs a real pool with LP at the zero address |
 | Mini app visual redesign (founder mockups, 2026-11-23) | P2 | paint only, full bandanna (the founder's choice over the earlier mix): torn bandanna cloth in the top corners, graffiti headings, spray-paint buttons with drips and the paisley wall on every screen (Home, Token, Create, Buy, Sell, My Tokens, Profile, Explore), Home tokens in a two-column grid; prices, amounts and form text stay in the plain font. No logic, API or contract change. Mockup features the app does not have (search, filters, watchlist, candle chart) are deliberately not built, and the earlier non-working Watchlist button is removed; mascot art waits on the founder's choice. Waits on the founder's review of the preview and his go to merge |
-| Short referral deep links (`startapp`, 64-char limit) | P1 | contract side done (ADR-008); needs launch id + referral code mapping in the API and the Buy page reading `start_param` |
+| Referral links (`startapp=r_<address>`, 50 of the 64 allowed characters) | P1 | built on branch `claude/project-thread-y59wip`, not merged: the app reads `start_param`, `tgWebAppStartParam` or `?ref=`, keeps the first referrer for 30 days (never the buyer's own wallet) and names it on every buy; Profile shows the user's invite link. No API mapping needed, the address fits in the link |
+| Trade confirmation per trade (SECURITY #40) | P0 | built on the same branch, not merged: holder balance + own query id, pending trades survive reloads |
+| Atomic image quotas (SECURITY #43) | P1 | open; design in the remediation report |
+| Contract tests in CI (SECURITY #44) | P1 | open |
+| Pre-graduation bounced mint accounting (SECURITY #45) | P1 | open; contract change, needs a new factory deploy and the founder's go |
 
 ## Verified at
 
