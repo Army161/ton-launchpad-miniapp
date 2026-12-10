@@ -196,3 +196,48 @@ Telegram; YouTube, Instagram and Facebook were removed from the form, the token 
 - Rejected: an off-chain JSON file (`uri`) with `social`/`websites` arrays, which some indexers read. It needs a host
   that stays up forever, and the token would then depend on that host; on-chain keys keep the token self-contained.
 
+## ADR-016 TON Cross-Chain Exposure Oracle and QRECON Testnet Status Proxy (2026-12-10)
+
+Decided 2026-12-10 as Component 1 of the QRECON Network v2 Upgrade Specification (`docs/QRECON_NETWORK_SPEC.md`, Tier 2 #8).
+Numbered ADR-016 to avoid colliding with open PR #19 (ADR-014, automatic graduation) and PR #22 (ADR-015, QRECON
+buy-and-burn).
+
+- **Strict V1 & repository isolation:** `contracts/contracts/exposure_oracle.tact` is compiled as an independent Tact
+  project (`ExposureOracle`) in `contracts/tact.config.json` and synced to `src/contracts/ExposureOracle.ts`.
+  `LaunchpadFactory`, `LaunchpadJetton`, `JettonWallet`, and V1 economics (2% trade fee, 60/40 or 60/20/20 split,
+  1,500 TON graduation) are byte-identical and untouched. Only public-safe specification and TON-side artifacts live in
+  this public repository; private QRECON chain internals and secrets remain strictly outside this repository.
+- **Honest cryptographic boundary (`hybrid-classical-bridge-sig`, `testnet`):** QRECON Chain signs native state with
+  NIST FIPS 204 `ML-DSA-65`, but TVM has no native lattice verification opcodes. `ExposureOracle` therefore verifies a
+  $t$-of-$n$ quorum of distinct registered Ed25519 (FIPS 186-5) validator bridge keys (`2 <= t <= n <= 10`, matching
+  TVM's low-gas `CHKSIGNU` tier) over a 121-byte domain-separated, network- and contract-bound SHA-256 digest:
+  `SHA256("qrecon:v2:oracle:ton" || int32(networkId) || int8(workchain) || uint256(contractHash) || uint64(epoch) || uint64(qreconHeight) || uint256(attestationRoot) || uint64(canaryAlertBitmap) || uint64(issuedAt))`.
+  Binding explicit `networkId` (`-3` TON testnet, `-239` TON mainnet) alongside `(workchain, contractHash)` prevents
+  testnet-to-mainnet and cross-instance signature replay even if identical guardians and signers are deployed on both
+  networks.
+- **Replay, staleness, Merkle, and circuit-breaker invariants:**
+  - Non-zero `int32` `networkId` and non-zero `guardian` validated at `init`; non-zero `attestationRoot`, strict
+    monotonic `epoch`, non-regressing `qreconHeight` and `issuedAt`, staleness TTL `maxAge` (`60..86400 s`, recommended
+    `3600 s`), and future-skew cap (`300 s`) enforced on every `UpdateOracleRoot`.
+  - `verify_exposure_inclusion` verifies `0x00` leaf / `0x01` internal-node SHA-256 Merkle branches up to depth 32,
+    rejects exotic proof cells via TVM `XCTOS` before ordinary parsing, rejects odd-node self-duplication
+    (`sibling == current`, mitigating CVE-2012-2459), validates score/grade bands and integer bounds, and fails closed
+    when uninitialized, paused, or expired.
+  - Guardian (`PauseOracle` / `UnpauseOracle`) has zero financial withdrawal or root-forging authority and can never
+    silence an active Canary Siren (`is_siren_active()` stays `true` even while paused).
+  - Unused gas is returned to submitters (`nativeReserve(..., ReserveAtMost)` + `SendRemainingBalance | SendIgnoreErrors`)
+    with **storage-replenishment priority**: if prolonged storage rent depleted contract balance below
+    `ORACLE_MIN_STORAGE` (`0.05 TON`), `ReserveAtMost` retains up to `ORACLE_MIN_STORAGE` first so urgent updates and
+    pauses still commit (consuming the remaining TON with no refund or acknowledgement comment), proven in sandbox on a
+    10-year storage-rent-depleted 10-of-10 contract.
+- **Read-only status proxy (`GET /api/qrecon-status`):** Strictly allowlists validated public fields from QRECON public
+  testnet `/api/status` and `/api/entropy`, actively cross-checks `/api/entropy` against `/api/status` (`partial: true`
+  on mismatch), labels `provenanceLevel` honestly (`simulated-only` when hardware count is zero), strips internal
+  loopback `peers`, enforces SSRF origin/port/path/DNS validation, `5 s` abort timeout, incremental streaming `64 KiB`
+  cap, non-2xx stream cancellation, `redirect: 'error'`, in-instance TTL caching & in-flight coalescing keyed by
+  upstream origin (blocking cache-busting DoS), clean header-only `HEAD` responses, and fail-safe `503 no-store`
+  degradation on outage.
+- **Mainnet gate (ADR-007 preserved):** `ExposureOracle` is strictly `testnet` readiness today. Mainnet deployment
+  requires an external smart-contract audit, PQ STARK upgrade evaluation, and explicit founder `"MAINNET GO-LIVE APPROVED"`.
+
+

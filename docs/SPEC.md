@@ -64,6 +64,25 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 STON.fi, DexScreener, CoinGecko and TonAPI calls fail safe: a network error shows an empty state or "—", never a crash
 and never invented data.
 
+## QRECON Cross-Chain Exposure Oracle & Status Proxy (ADR-016, testnet)
+
+Standalone integration with the QRECON public testnet (`qrecon-public-testnet-1`, no monetary value; full specification
+in `docs/QRECON_NETWORK_SPEC.md`). Leaves V1 launchpad economics, factory, bonding curve and jetton wallet contracts
+untouched.
+
+- **TON Exposure Oracle (`contracts/contracts/exposure_oracle.tact`, `testnet` / `hybrid-classical-bridge-sig`):**
+  Verifies $t$-of-$n$ distinct registered Ed25519 validator bridge keys (`2 <= t <= n <= 10`) over a domain-separated,
+  network- and contract-bound SHA-256 epoch digest (`networkId`, `workchain`, `contractHash`), enforces non-zero
+  `int32` `networkId`, non-zero `guardian` and `attestationRoot`, strict epoch monotonicity and staleness TTL
+  (`maxAge`), exposes Canary `SIREN_TRIGGER` status (`is_siren_active()`), verifies `0x00`/`0x01` domain-separated
+  SHA-256 Merkle exposure proofs (up to depth 32), and includes a guardian-only emergency pause circuit breaker. Never
+  deployed to mainnet without an external audit and explicit founder `"MAINNET GO-LIVE APPROVED"`.
+- **Read-only QRECON Status Proxy (`GET /api/qrecon-status`):** Strictly allowlists, validates, and cross-checks public
+  testnet chain telemetry and hardware-vs-simulated entropy counts (honestly labeling `simulated-only` when hardware
+  epochs are zero) with SSRF origin/port/path/DNS checks, `5 s` abort timeout, incremental streaming `64 KiB` cap,
+  in-instance TTL caching & in-flight coalescing, zero secrets, and fail-safe `503 no-store` degradation on upstream
+  outage.
+
 ## Out of scope for V1
 
 Cashback pool, LP milestone unlocks, anti-MEV, multisig treasury, custom domain (see `docs/PLAN.md`).

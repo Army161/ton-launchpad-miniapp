@@ -1,0 +1,1338 @@
+// automatically generated from `@stdlib/std/stdlib.fc` `contracts/build/ExposureOracle_ExposureOracle.fc` 
+PROGRAM{
+  DECLPROC __tact_not_null
+  DECLPROC __tact_context_get
+  DECLPROC __tact_dict_get_uint_uint
+  DECLPROC __tact_dict_set_uint_uint
+  DECLPROC __tact_dict_get_uint_cell
+  DECLPROC $OracleRootUpdatedEvent$_store
+  DECLPROC $OracleRootUpdatedEvent$_store_cell
+  DECLPROC $OraclePausedEvent$_store
+  DECLPROC $OraclePausedEvent$_store_cell
+  DECLPROC $OracleUnpausedEvent$_store
+  DECLPROC $OracleUnpausedEvent$_store_cell
+  DECLPROC $ExposureOracle$_store
+  DECLPROC $ExposureOracle$_load
+  DECLPROC $OracleInfo$_to_external
+  DECLPROC $ExposureOracle$init$_load
+  DECLPROC $ExposureOracle$_contract_init
+  DECLPROC $ExposureOracle$_contract_load
+  DECLPROC $ExposureOracle$_contract_store
+  DECLPROC $global_emit
+  DECLPROC $global_isValidScoreGrade
+  DECLPROC $Builder$_fun_asSlice
+  DECLPROC $global_computeExposureLeafHash
+  DECLPROC $global_computeMerkleNodeHash
+  DECLPROC $global_computeOracleSigningHash
+  DECLPROC $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt
+  DECLPROC $ExposureOracle$_fun_get_oracle_info
+  DECLPROC $ExposureOracle$_fun_get_signer
+  DECLPROC $ExposureOracle$_fun_is_siren_active
+  DECLPROC $ExposureOracle$_fun_is_fresh
+  DECLPROC $ExposureOracle$_fun_get_signing_hash
+  DECLPROC $ExposureOracle$_fun_compute_exposure_leaf
+  DECLPROC $ExposureOracle$_fun_verify_exposure_inclusion
+  DECLPROC $OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures
+  DECLPROC $SendParameters$_constructor_to_value_mode_bounce_body
+  DECLPROC $OraclePausedEvent$_constructor_queryId_pausedAt
+  DECLPROC $OracleUnpausedEvent$_constructor_queryId_unpausedAt
+  117657 DECLMETHOD %get_oracle_info
+  73560 DECLMETHOD %get_signer
+  88304 DECLMETHOD %is_siren_active
+  100030 DECLMETHOD %is_fresh
+  105283 DECLMETHOD %get_signing_hash
+  82698 DECLMETHOD %compute_exposure_leaf
+  82733 DECLMETHOD %verify_exposure_inclusion
+  DECLPROC recv_internal
+  65535 DECLMETHOD __tact_selector_hack
+  DECLGLOBVAR __tact_context
+  DECLGLOBVAR __tact_context_sender
+  DECLGLOBVAR __tact_child_contract_codes
+  DECLGLOBVAR __tact_randomized
+  __tact_not_null PROCINLINE:<{
+    DUP
+    ISNULL
+    128 THROWIF
+  }>
+  __tact_context_get PROCINLINE:<{
+    __tact_context GETGLOB
+    4 UNTUPLE
+  }>
+  __tact_dict_get_uint_uint PROCINLINE:<{
+    s1 s3 s3 XCHG3
+    DICTUGET
+    NULLSWAPIFNOT
+    IF:<{
+      SWAP
+      LDUX
+      DROP
+    }>ELSE<{
+      2DROP
+      PUSHNULL
+    }>
+  }>
+  __tact_dict_set_uint_uint PROCINLINE:<{
+    OVER
+    ISNULL
+    IF:<{
+      2DROP
+      -ROT
+      DICTUDEL
+      DROP
+    }>ELSE<{
+      NEWC
+      SWAP
+      STUX
+      s1 s3 s3 XCHG3
+      DICTUSETB
+    }>
+  }>
+  __tact_dict_get_uint_cell PROCINLINE:<{
+    -ROT
+    DICTUGETREF
+    NULLSWAPIFNOT
+    IF:<{
+    }>ELSE<{
+      DROP
+      PUSHNULL
+    }>
+  }>
+  $OracleRootUpdatedEvent$_store PROCINLINE:<{
+    1364132097 PUSHINT
+    s0 s8 XCHG2
+    32 STU
+    s1 s6 XCHG
+    64 STU
+    s1 s4 XCHG
+    64 STU
+    s1 s2 XCHG
+    64 STU
+    256 STU
+    64 STU
+    64 STU
+    8 STU
+  }>
+  $OracleRootUpdatedEvent$_store_cell PROCINLINE:<{
+    7 -ROLL
+    $OracleRootUpdatedEvent$_store INLINECALLDICT
+    ENDC
+  }>
+  $OraclePausedEvent$_store PROCINLINE:<{
+    1364132098 PUSHINT
+    s0 s3 XCHG2
+    32 STU
+    64 STU
+    64 STU
+  }>
+  $OraclePausedEvent$_store_cell PROCINLINE:<{
+    -ROT
+    $OraclePausedEvent$_store INLINECALLDICT
+    ENDC
+  }>
+  $OracleUnpausedEvent$_store PROCINLINE:<{
+    1364132099 PUSHINT
+    s0 s3 XCHG2
+    32 STU
+    64 STU
+    64 STU
+  }>
+  $OracleUnpausedEvent$_store_cell PROCINLINE:<{
+    -ROT
+    $OracleUnpausedEvent$_store INLINECALLDICT
+    ENDC
+  }>
+  $ExposureOracle$_store PROCINLINE:<{
+    s13 s14 XCHG2
+    32 STI
+    s1 s11 XCHG
+    STSLICE
+    s1 s9 XCHG
+    8 STU
+    s1 s7 XCHG
+    8 STU
+    s1 s5 XCHG
+    32 STU
+    s1 s3 XCHG
+    STDICT
+    1 STI
+    1 STI
+    64 STU
+    64 STU
+    256 STU
+    64 STU
+    64 STU
+    64 STU
+  }>
+  $ExposureOracle$_load PROCINLINE:<{
+    32 LDI
+    LDMSGADDR
+    8 LDU
+    8 LDU
+    32 LDU
+    LDDICT
+    1 LDI
+    1 LDI
+    64 LDU
+    64 LDU
+    256 LDU
+    64 LDU
+    64 LDU
+    64 LDU
+    14 -ROLL
+  }>
+  $OracleInfo$_to_external PROCINLINE:<{
+  }>
+  $ExposureOracle$init$_load PROCINLINE:<{
+    257 PUSHINT
+    LDIX
+    LDMSGADDR
+    257 PUSHINT
+    LDIX
+    LDREF
+    SWAP
+    CTOS
+    257 PUSHINT
+    LDIX
+    257 PUSHINT
+    LDIX
+    LDDICT
+    DROP
+    s3 s6 XCHG
+    s3 s5 XCHG
+    s3 s4 XCHG
+  }>
+  $ExposureOracle$_contract_init PROCINLINE:<{
+    19791 PUSHINT
+    s6 PUSH
+    0 NEQINT
+    IF:<{
+      s6 PUSH
+      31 PUSHNEGPOW2
+      GEQ
+    }>ELSE<{
+      FALSE
+    }>
+    IF:<{
+      s6 PUSH
+      31 PUSHPOW2DEC
+      LEQ
+    }>ELSE<{
+      FALSE
+    }>
+    THROWANYIFNOT
+    s4 PUSH
+        REWRITESTDADDR
+    2911 PUSHINT
+    s2 POP
+    0 NEQINT
+    THROWANYIFNOT
+    13830 PUSHINT
+    s4 PUSH
+    1 GTINT
+    THROWANYIFNOT
+    13200 PUSHINT
+    s3 s4 PUSH2
+    GEQ
+    THROWANYIFNOT
+    6562 PUSHINT
+    s3 PUSH
+    11 LESSINT
+    THROWANYIFNOT
+    44585 PUSHINT
+    s2 PUSH
+    59 GTINT
+    IF:<{
+      s2 PUSH
+      86400 PUSHINT
+      LEQ
+    }>ELSE<{
+      FALSE
+    }>
+    THROWANYIFNOT
+    PUSHNULL
+    0 PUSHINT
+    WHILE:<{
+      s0 s4 PUSH2
+      LESS
+    }>DO<{
+      s2 PUSH
+      8 PUSHINT
+      s2 PUSH
+      8 PUSHPOW2
+      __tact_dict_get_uint_uint INLINECALLDICT
+      18692 PUSHINT
+      OVER
+      ISNULL
+      NOT
+      THROWANYIFNOT
+      __tact_not_null INLINECALLDICT
+      58762 PUSHINT
+      OVER
+      0 NEQINT
+      THROWANYIFNOT
+      0 PUSHINT
+      WHILE:<{
+        s0 s2 PUSH2
+        LESS
+      }>DO<{
+        34463 PUSHINT
+        s4 PUSH
+        8 PUSHINT
+        s3 PUSH
+        8 PUSHPOW2
+        __tact_dict_get_uint_uint INLINECALLDICT
+        __tact_not_null INLINECALLDICT
+        s3 PUSH
+        NEQ
+        THROWANYIFNOT
+        INC
+      }>
+      DROP
+      s1 s2 XCHG
+      8 PUSHINT
+      s3 s1 PUXC
+      8 PUSHPOW2
+      __tact_dict_set_uint_uint INLINECALLDICT
+      SWAP
+      INC
+    }>
+    DROP
+    NIP
+    FALSE
+    FALSE
+    0 PUSHINT
+    s0 s0 s0 PUSH3
+    s0 s0 PUSH2
+  }>
+  $ExposureOracle$_contract_load PROCINLINE:<{
+    c4 PUSH
+    CTOS
+    1 LDI
+    SWAP
+    IF:<{
+      $ExposureOracle$_load INLINECALLDICT
+      1 14 BLKDROP2
+    }>ELSE<{
+      $ExposureOracle$init$_load INLINECALLDICT
+      s0 s6 XCHG
+      ENDS
+      5 ROLL
+      $ExposureOracle$_contract_init INLINECALLDICT
+    }>
+  }>
+  $ExposureOracle$_contract_store PROCINLINE:<{
+    NEWC
+    TRUE
+    SWAP
+    1 STI
+    14 -ROLL
+    $ExposureOracle$_store INLINECALLDICT
+    ENDC
+    c4 POP
+  }>
+  $global_emit PROCINLINE:<{
+        NEWC
+    15211807202738752817960438464513 PUSHINT
+    SWAP
+    104 STU
+        STREF
+        ENDC
+    0 PUSHINT
+        SENDRAWMSG
+  }>
+  $global_isValidScoreGrade PROCREF:<{
+    OVER
+    0 LESSINT
+    IF:<{
+      TRUE
+    }>ELSE<{
+      OVER
+      100 GTINT
+    }>
+    IFJMP:<{
+      2DROP
+      FALSE
+    }>
+    DUP
+    85 EQINT
+    IFJMP:<{
+      2DROP
+      TRUE
+    }>
+    DUP
+    65 EQINT
+    IFJMP:<{
+      DROP
+      20 LESSINT
+    }>
+    DUP
+    66 EQINT
+    IFJMP:<{
+      DROP
+      DUP
+      19 GTINT
+      IF:<{
+        40 LESSINT
+      }>ELSE<{
+        DROP
+        FALSE
+      }>
+    }>
+    DUP
+    67 EQINT
+    IFJMP:<{
+      DROP
+      DUP
+      39 GTINT
+      IF:<{
+        60 LESSINT
+      }>ELSE<{
+        DROP
+        FALSE
+      }>
+    }>
+    DUP
+    68 EQINT
+    IFJMP:<{
+      DROP
+      DUP
+      59 GTINT
+      IF:<{
+        80 LESSINT
+      }>ELSE<{
+        DROP
+        FALSE
+      }>
+    }>
+    70 EQINT
+    IFJMP:<{
+      DUP
+      79 GTINT
+      IF:<{
+        101 LESSINT
+      }>ELSE<{
+        DROP
+        FALSE
+      }>
+    }>
+    DROP
+    FALSE
+  }>
+  $Builder$_fun_asSlice PROCINLINE:<{
+        ENDC
+        CTOS
+  }>
+  $global_computeExposureLeafHash PROCREF:<{
+        NEWC
+    0 PUSHINT
+    SWAP
+    8 STU
+        B{b5ee9c7241010101001000001c717265636f6e3a76323a6c6561667f430f95} B>boc <s PUSHSLICE
+        STSLICER
+    s1 s4 XCHG
+    256 STU
+    s1 s2 XCHG
+    8 STU
+    8 STU
+    64 STU
+    $Builder$_fun_asSlice INLINECALLDICT
+        ONE HASHEXT_SHA256
+  }>
+  $global_computeMerkleNodeHash PROCREF:<{
+        NEWC
+    1 PUSHINT
+    SWAP
+    8 STU
+    s1 s2 XCHG
+    256 STU
+    256 STU
+    $Builder$_fun_asSlice INLINECALLDICT
+        ONE HASHEXT_SHA256
+  }>
+  $global_computeOracleSigningHash PROCREF:<{
+    s0 s5 XCHG
+        REWRITESTDADDR
+        NEWC
+        B{b5ee9c72410101010016000028717265636f6e3a76323a6f7261636c653a746f6ea24848e6} B>boc <s PUSHSLICE
+        STSLICER
+    s1 s8 XCHG
+    32 STI
+    8 STI
+    s1 s6 XCHG
+    256 STU
+    s1 s3 XCHG
+    64 STU
+    64 STU
+    256 STU
+    s1 s2 XCHG
+    64 STU
+    64 STU
+    $Builder$_fun_asSlice INLINECALLDICT
+        ONE HASHEXT_SHA256
+  }>
+  $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt PROCINLINE:<{
+  }>
+  $ExposureOracle$_fun_get_oracle_info PROCREF:<{
+    s13 s12 s11 PUSH3
+    s13 s12 s10 PUSH3
+    s12 s11 s10 PUSH3
+    s12 s11 s10 PUSH3
+    s12 PUSH
+    $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt INLINECALLDICT
+  }>
+  $ExposureOracle$_fun_get_signer PROCREF:<{
+    DUP
+    0 LESSINT
+    IF:<{
+      TRUE
+    }>ELSE<{
+      s0 s11 PUSH2
+      GEQ
+    }>
+    IFJMP:<{
+      DROP
+      PUSHNULL
+    }>
+    8 PUSHINT
+    s10 PUSH
+    s0 s2 XCHG
+    8 PUSHPOW2
+    __tact_dict_get_uint_uint INLINECALLDICT
+  }>
+  $ExposureOracle$_fun_is_siren_active PROCREF:<{
+    s6 PUSH
+    IF:<{
+      s2 PUSH
+      0 NEQINT
+    }>ELSE<{
+      FALSE
+    }>
+  }>
+  $ExposureOracle$_fun_is_fresh PROCREF:<{
+    s6 PUSH
+    IF:<{
+      s7 PUSH
+      NOT
+    }>ELSE<{
+      FALSE
+    }>
+    IF:<{
+          NOW
+      s2 s10 PUSH2
+      ADD
+      LEQ
+    }>ELSE<{
+      FALSE
+    }>
+  }>
+  $ExposureOracle$_fun_get_signing_hash PROCREF:<{
+        MYADDR
+    19 s() PUSH
+    s0 s6 XCHG
+    4 2 BLKSWAP
+    $global_computeOracleSigningHash INLINECALLDICT
+  }>
+  $ExposureOracle$_fun_compute_exposure_leaf PROCREF:<{
+    $global_computeExposureLeafHash INLINECALLDICT
+  }>
+  $ExposureOracle$_fun_verify_exposure_inclusion PROCREF:<{
+    c2 SAVE
+    SAMEALTSAVE
+    s11 PUSH
+    NOT
+    IF:<{
+      TRUE
+    }>ELSE<{
+      s12 PUSH
+    }>
+    IF:<{
+      TRUE
+    }>ELSE<{
+          NOW
+      s7 s15 PUSH2
+      ADD
+      GREATER
+    }>
+    IFJMP:<{
+      5 BLKDROP
+      FALSE
+    }>
+    s4 PUSH
+    0 LESSINT
+    IF:<{
+      TRUE
+    }>ELSE<{
+      s4 PUSH
+      256 PUSHPOW2DEC
+      GREATER
+    }>
+    IF:<{
+      TRUE
+    }>ELSE<{
+      OVER
+      0 LESSINT
+    }>
+    IF:<{
+      TRUE
+    }>ELSE<{
+      OVER
+      64 PUSHPOW2DEC
+      GREATER
+    }>
+    IFJMP:<{
+      5 BLKDROP
+      FALSE
+    }>
+    2OVER
+    $global_isValidScoreGrade INLINECALLDICT
+    IFNOTJMP:<{
+      5 BLKDROP
+      FALSE
+    }>
+    4 -ROLL
+    $global_computeExposureLeafHash INLINECALLDICT
+    0 PUSHINT
+    WHILE:<{
+      s2 PUSH
+      ISNULL
+      NOT
+    }>DO<{
+      DUP
+      31 GTINT
+      IFJMP:<{
+        3 BLKDROP
+        FALSE
+        RETALT
+      }>
+      s0 s2 XCHG
+      __tact_not_null INLINECALLDICT
+          XCTOS
+      IFJMP:<{
+        3 BLKDROP
+        FALSE
+        RETALT
+      }>
+      DUP
+          SBITS
+      257 PUSHINT
+      NEQ
+      IF:<{
+        TRUE
+      }>ELSE<{
+        DUP
+            SREFS
+        1 GTINT
+      }>
+      IFJMP:<{
+        3 BLKDROP
+        FALSE
+        RETALT
+      }>
+          1 LDI
+      256 LDU
+      s1 s3 PUSH2
+      EQUAL
+      IFJMP:<{
+        5 BLKDROP
+        FALSE
+        RETALT
+      }>
+      s0 s2 XCHG
+      IF:<{
+        s1 s2 XCHG
+        $global_computeMerkleNodeHash INLINECALLDICT
+      }>ELSE<{
+        ROT
+        $global_computeMerkleNodeHash INLINECALLDICT
+      }>
+      OVER
+          SREFS
+      1 EQINT
+      IF:<{
+        SWAP
+            LDREF
+        DROP
+      }>ELSE<{
+        NIP
+        PUSHNULL
+      }>
+      s0 s2 XCHG
+      INC
+    }>
+    DROP
+    NIP
+    s4 PUSH
+    EQUAL
+  }>
+  $OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures PROCINLINE:<{
+  }>
+  $SendParameters$_constructor_to_value_mode_bounce_body PROCINLINE:<{
+    s2 s4 XCHG
+    PUSHNULL
+    s4 s3 XCHG2
+    PUSHNULL
+    s0 s3 XCHG
+  }>
+  $OraclePausedEvent$_constructor_queryId_pausedAt PROCINLINE:<{
+  }>
+  $OracleUnpausedEvent$_constructor_queryId_unpausedAt PROCINLINE:<{
+  }>
+  %get_oracle_info PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    $ExposureOracle$_fun_get_oracle_info INLINECALLDICT
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s13 POP
+    s14 POP
+    1 12 BLKDROP2
+    $OracleInfo$_to_external INLINECALLDICT
+  }>
+  %get_signer PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    14 ROLL
+    $ExposureOracle$_fun_get_signer INLINECALLDICT
+    14 1 BLKDROP2
+  }>
+  %is_siren_active PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    $ExposureOracle$_fun_is_siren_active INLINECALLDICT
+    14 1 BLKDROP2
+  }>
+  %is_fresh PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    $ExposureOracle$_fun_is_fresh INLINECALLDICT
+    14 1 BLKDROP2
+  }>
+  %get_signing_hash PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    s13 18 s() XCHG
+    s12 17 s() XCHG
+    s11 16 s() XCHG
+    s10 s15 XCHG
+    5 10 BLKSWAP
+    4 ROLL
+    $ExposureOracle$_fun_get_signing_hash INLINECALLDICT
+    14 1 BLKDROP2
+  }>
+  %compute_exposure_leaf PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    s13 17 s() XCHG
+    s12 16 s() XCHG
+    s11 s15 XCHG
+    s10 s14 XCHG
+    4 10 BLKSWAP
+    $ExposureOracle$_fun_compute_exposure_leaf INLINECALLDICT
+    14 1 BLKDROP2
+  }>
+  %verify_exposure_inclusion PROC:<{
+    $ExposureOracle$_contract_load INLINECALLDICT
+    s13 18 s() XCHG
+    s12 17 s() XCHG
+    s11 16 s() XCHG
+    s10 s15 XCHG
+    5 10 BLKSWAP
+    4 ROLL
+    $ExposureOracle$_fun_verify_exposure_inclusion INLINECALLDICT
+    14 1 BLKDROP2
+  }>
+  recv_internal PROC:<{
+    SWAP
+    CTOS
+    2 PUSHINT
+    SDSKIPFIRST
+    1 LDI
+    1 LDI
+    LDMSGADDR
+    OVER
+    s3 s4 XCHG
+    s6 s6 XCHG2
+    4 TUPLE
+    __tact_context SETGLOB
+    s0 s2 XCHG
+    __tact_context_sender SETGLOB
+    $ExposureOracle$_contract_load INLINECALLDICT
+    s0 s15 XCHG
+    IFJMP:<{
+      15 BLKDROP
+    }>
+    0 PUSHINT
+    s14 PUSH
+    SBITS
+    DUP
+    31 GTINT
+    IF:<{
+      NIP
+      s0 s14 XCHG
+      32 LDU
+      s0 s15 XCHG
+    }>
+    OVER
+    1364131841 PUSHINT
+    EQUAL
+    IFJMP:<{
+      s2 s4 XCHG
+      4 BLKDROP
+      s12 POP
+      s0 s10 XCHG
+      64 LDU
+      64 LDU
+      64 LDU
+      256 LDU
+      64 LDU
+      64 LDU
+      LDDICT
+      DROP
+      __tact_context_get INLINECALLDICT
+      DROP
+      s2 POP
+      38628 PUSHINT
+      s12 PUSH
+      NOT
+      THROWANYIFNOT
+      23951 PUSHINT
+      s2 PUSH
+      50000000 PUSHINT
+      GEQ
+      THROWANYIFNOT
+      11910 PUSHINT
+      s6 PUSH
+      0 NEQINT
+      THROWANYIFNOT
+      61619 PUSHINT
+      s4 PUSH
+      0 GTINT
+      THROWANYIFNOT
+          NOW
+      36844 PUSHINT
+      OVER
+      300 PUSHINT
+      ADD
+      s6 s(-1) PUXC
+      LEQ
+      THROWANYIFNOT
+      39767 PUSHINT
+      s5 s15 PUSH2
+      ADD
+      s2 PUSH
+      GEQ
+      THROWANYIFNOT
+      s0 s11 XCHG
+      IF:<{
+        s7 PUSH
+        29136 PUSHINT
+        s0 s11 XCHG
+        GREATER
+        s1 s10 XCHG
+        THROWANYIFNOT
+        s5 PUSH
+        8612 PUSHINT
+        s0 19 s() XCHG
+        GEQ
+        s1 18 s() XCHG
+        THROWANYIFNOT
+        OVER
+        21792 PUSHINT
+        s0 19 s() XCHG
+        GEQ
+        s1 18 s() XCHG
+        THROWANYIFNOT
+      }>ELSE<{
+        s9 POP
+        17 s() POP
+        17 s() POP
+        60676 PUSHINT
+        s5 PUSH
+        0 GTINT
+        THROWANYIFNOT
+      }>
+          MYADDR
+      s15 s5 s(-1) PU2XC
+      s6 s5 s4 PUSH3
+      s6 PUSH
+      $global_computeOracleSigningHash INLINECALLDICT
+      0 PUSHINT
+      DUP
+      WHILE:<{
+        s0 s14 PUSH2
+        LESS
+      }>DO<{
+        19 s() PUSH
+        8 PUSHINT
+        s2 PUSH
+        __tact_dict_get_uint_cell INLINECALLDICT
+        DUP
+        ISNULL
+        NOT
+        IF:<{
+          __tact_not_null INLINECALLDICT
+              XCTOS
+          35314 PUSHINT
+          SWAP
+          NOT
+          IF:<{
+            OVER
+                SBITS
+            9 PUSHPOW2
+            EQUAL
+          }>ELSE<{
+            FALSE
+          }>
+          IF:<{
+            OVER
+                SREFS
+            0 EQINT
+          }>ELSE<{
+            FALSE
+          }>
+          THROWANYIFNOT
+          s13 PUSH
+          8 PUSHINT
+          s3 PUSH
+          8 PUSHPOW2
+          __tact_dict_get_uint_uint INLINECALLDICT
+          __tact_not_null INLINECALLDICT
+          48401 PUSHINT
+          s5 s2 s(-1) PUXC2
+              CHKSIGNU
+          THROWANYIFNOT
+          SWAP
+          INC
+          SWAP
+        }>ELSE<{
+          DROP
+        }>
+        INC
+      }>
+      DROP
+      NIP
+      17 s() POP
+      27765 PUSHINT
+      17 s() PUSH
+      s14 PUSH
+      GEQ
+      THROWANYIFNOT
+      TRUE
+      s5 s4 s3 PUSH3
+      s5 s4 PUSH2
+      s6 s11 XCHG
+      s5 s10 XCHG
+      s4 s9 XCHG
+      s3 s8 XCHG
+      s2 s7 XCHG
+      s0 22 s() XCHG
+      s1 s11 XCHG
+      $OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures INLINECALLDICT
+      NEWC
+      $OracleRootUpdatedEvent$_store_cell INLINECALLDICT
+      $global_emit INLINECALLDICT
+          BALANCE FIRST
+      s0 s15 XCHG2
+      SUB
+      50000000 PUSHINT
+          MAX
+      2 PUSHINT
+          RAWRESERVE
+      0 PUSHINT
+      130 PUSHINT
+      FALSE
+          B{b5ee9c7241010101001900002e000000004f7261636c6520726f6f742075706461746564183946ce} B>boc PUSHREF
+      s4 s8 XCHG
+      $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
+          NEWC
+          b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+          1 STI               // store `bounce`
+          b{000} STSLICECONST // store bounced = false and src = addr_none
+          STSLICE             // store `to`
+          SWAP
+          STGRAMS             // store `value`
+          105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+          STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+          // → Stack state
+          // s0: Builder
+          // s1: `data`
+          // s2: `code`
+          // s3: `body`
+          // s4: `mode`
+          // Group 2: Placing the Builder after code and data, then checking those for nullability
+          s2 XCHG0
+          DUP2
+          ISNULL
+          SWAP
+          ISNULL
+          AND
+          // → Stack state
+          // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+          // s1: `code`
+          // s2: `data`
+          // s3: Builder
+          // s4: `body`
+          // s5: `mode`
+          // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+          <{
+              DROP2 // drop `data` and `code`, since either of those is null
+              b{0} STSLICECONST
+          }> PUSHCONT
+          // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+          <{
+              // _ split_depth:(Maybe (## 5))
+              //   special:(Maybe TickTock)
+              //   code:(Maybe ^Cell)
+              //   data:(Maybe ^Cell)
+              //   library:(Maybe ^Cell)
+              // = StateInit;
+              ROT                // place message Builder on top
+              b{10} STSLICECONST // store Maybe = true, Either = false
+              // Start composing inlined StateInit
+              b{00} STSLICECONST // store split_depth and special first
+              STDICT             // store code
+              STDICT             // store data
+              b{0} STSLICECONST  // store library
+          }> PUSHCONT
+          // Group 3: IFELSE that does the branching shown above
+          IFELSE
+          // → Stack state
+          // s0: Builder
+          // s1: null or StateInit
+          // s2: `body`
+          // s3: `mode`
+          // Group 4: Finalizing the message
+          STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+          ENDC
+          // → Stack state
+          // s0: Cell
+          // s1: `mode`
+          // Group 5: Sending the message, with `mode` on top
+          SWAP
+          SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+      s11 s13 XCHG
+      s10 s12 XCHG
+      s9 s11 XCHG
+      s8 s10 XCHG
+      s7 s9 XCHG
+      s6 s8 XCHG
+      s0 s5 XCHG
+      s7 s7 XCHG2
+      s0 s6 XCHG
+      s0 s3 XCHG
+      s0 s4 XCHG
+      $ExposureOracle$_contract_store INLINECALLDICT
+    }>
+    OVER
+    1364131842 PUSHINT
+    EQUAL
+    IFJMP:<{
+      2DROP
+      s0 s13 XCHG
+      64 LDU
+      DROP
+      __tact_context_get INLINECALLDICT
+      DROP
+      s2 POP
+      s0 s13 PUSH2
+      SDEQ
+      1341 THROWIFNOT
+      23951 PUSHINT
+      s2 PUSH
+      20000000 PUSHINT
+      GEQ
+      THROWANYIFNOT
+      56955 PUSHINT
+      s0 s9 XCHG
+      NOT
+      s1 s9 XCHG
+      THROWANYIFNOT
+      TRUE
+          NOW
+      s1 s3 XCHG
+      $OraclePausedEvent$_constructor_queryId_pausedAt INLINECALLDICT
+      NEWC
+      $OraclePausedEvent$_store_cell INLINECALLDICT
+      $global_emit INLINECALLDICT
+          BALANCE FIRST
+      SWAP
+      SUB
+      50000000 PUSHINT
+          MAX
+      2 PUSHINT
+          RAWRESERVE
+      0 PUSHINT
+      130 PUSHINT
+      FALSE
+          B{b5ee9c72410101010013000022000000004f7261636c65207061757365647407341c} B>boc PUSHREF
+      s4 s10 XCHG
+      $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
+          NEWC
+          b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+          1 STI               // store `bounce`
+          b{000} STSLICECONST // store bounced = false and src = addr_none
+          STSLICE             // store `to`
+          SWAP
+          STGRAMS             // store `value`
+          105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+          STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+          // → Stack state
+          // s0: Builder
+          // s1: `data`
+          // s2: `code`
+          // s3: `body`
+          // s4: `mode`
+          // Group 2: Placing the Builder after code and data, then checking those for nullability
+          s2 XCHG0
+          DUP2
+          ISNULL
+          SWAP
+          ISNULL
+          AND
+          // → Stack state
+          // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+          // s1: `code`
+          // s2: `data`
+          // s3: Builder
+          // s4: `body`
+          // s5: `mode`
+          // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+          <{
+              DROP2 // drop `data` and `code`, since either of those is null
+              b{0} STSLICECONST
+          }> PUSHCONT
+          // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+          <{
+              // _ split_depth:(Maybe (## 5))
+              //   special:(Maybe TickTock)
+              //   code:(Maybe ^Cell)
+              //   data:(Maybe ^Cell)
+              //   library:(Maybe ^Cell)
+              // = StateInit;
+              ROT                // place message Builder on top
+              b{10} STSLICECONST // store Maybe = true, Either = false
+              // Start composing inlined StateInit
+              b{00} STSLICECONST // store split_depth and special first
+              STDICT             // store code
+              STDICT             // store data
+              b{0} STSLICECONST  // store library
+          }> PUSHCONT
+          // Group 3: IFELSE that does the branching shown above
+          IFELSE
+          // → Stack state
+          // s0: Builder
+          // s1: null or StateInit
+          // s2: `body`
+          // s3: `mode`
+          // Group 4: Finalizing the message
+          STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+          ENDC
+          // → Stack state
+          // s0: Cell
+          // s1: `mode`
+          // Group 5: Sending the message, with `mode` on top
+          SWAP
+          SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+      s11 s13 XCHG
+      2 11 BLKSWAP
+      $ExposureOracle$_contract_store INLINECALLDICT
+    }>
+    OVER
+    1364131843 PUSHINT
+    EQUAL
+    IFJMP:<{
+      2DROP
+      s0 s13 XCHG
+      64 LDU
+      DROP
+      __tact_context_get INLINECALLDICT
+      DROP
+      s2 POP
+      s0 s13 PUSH2
+      SDEQ
+      1341 THROWIFNOT
+      23951 PUSHINT
+      s2 PUSH
+      20000000 PUSHINT
+      GEQ
+      THROWANYIFNOT
+      46738 PUSHINT
+      s0 s9 XCHG2
+      THROWANYIFNOT
+      FALSE
+          NOW
+      s1 s3 XCHG
+      $OracleUnpausedEvent$_constructor_queryId_unpausedAt INLINECALLDICT
+      NEWC
+      $OracleUnpausedEvent$_store_cell INLINECALLDICT
+      $global_emit INLINECALLDICT
+          BALANCE FIRST
+      SWAP
+      SUB
+      50000000 PUSHINT
+          MAX
+      2 PUSHINT
+          RAWRESERVE
+      0 PUSHINT
+      130 PUSHINT
+      FALSE
+          B{b5ee9c72410101010015000026000000004f7261636c6520756e706175736564b812813f} B>boc PUSHREF
+      s4 s10 XCHG
+      $SendParameters$_constructor_to_value_mode_bounce_body INLINECALLDICT
+          NEWC
+          b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+          1 STI               // store `bounce`
+          b{000} STSLICECONST // store bounced = false and src = addr_none
+          STSLICE             // store `to`
+          SWAP
+          STGRAMS             // store `value`
+          105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+          STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+          // → Stack state
+          // s0: Builder
+          // s1: `data`
+          // s2: `code`
+          // s3: `body`
+          // s4: `mode`
+          // Group 2: Placing the Builder after code and data, then checking those for nullability
+          s2 XCHG0
+          DUP2
+          ISNULL
+          SWAP
+          ISNULL
+          AND
+          // → Stack state
+          // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+          // s1: `code`
+          // s2: `data`
+          // s3: Builder
+          // s4: `body`
+          // s5: `mode`
+          // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+          <{
+              DROP2 // drop `data` and `code`, since either of those is null
+              b{0} STSLICECONST
+          }> PUSHCONT
+          // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+          <{
+              // _ split_depth:(Maybe (## 5))
+              //   special:(Maybe TickTock)
+              //   code:(Maybe ^Cell)
+              //   data:(Maybe ^Cell)
+              //   library:(Maybe ^Cell)
+              // = StateInit;
+              ROT                // place message Builder on top
+              b{10} STSLICECONST // store Maybe = true, Either = false
+              // Start composing inlined StateInit
+              b{00} STSLICECONST // store split_depth and special first
+              STDICT             // store code
+              STDICT             // store data
+              b{0} STSLICECONST  // store library
+          }> PUSHCONT
+          // Group 3: IFELSE that does the branching shown above
+          IFELSE
+          // → Stack state
+          // s0: Builder
+          // s1: null or StateInit
+          // s2: `body`
+          // s3: `mode`
+          // Group 4: Finalizing the message
+          STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+          ENDC
+          // → Stack state
+          // s0: Cell
+          // s1: `mode`
+          // Group 5: Sending the message, with `mode` on top
+          SWAP
+          SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+      s11 s13 XCHG
+      2 11 BLKSWAP
+      $ExposureOracle$_contract_store INLINECALLDICT
+    }>
+    s15 POP
+    0 EQINT
+    s0 s14 XCHG
+    33 LESSINT
+    s1 s14 XCHG
+    AND
+    IFJMP:<{
+      s11 s13 XCHG
+      2 11 BLKSWAP
+      $ExposureOracle$_contract_store INLINECALLDICT
+    }>
+    14 BLKDROP
+    130 THROW
+  }>
+  __tact_selector_hack PROC:<{
+    @atend @ 1 {
+            execute current@ context@ current!
+            {
+                // The core idea of this function is to save gas by avoiding unnecessary dict jump, when recv_internal/recv_external is called
+                // We want to extract recv_internal/recv_external from the dict and select needed function
+                // not by jumping to the needed function by it's index, but by using usual IF statements.
+                }END> b> // Close previous builder, now we have a cell of previous code on top of the stack
+                <{ // Start of the new code builder
+                    SETCP0
+                    // Swap the new code builder with the previous code, now we have previous code on top of the stack
+                    swap
+                    // Transform cell to slice and load first ref from the previous code, now we have the dict on top of the stack
+                    <s ref@
+                    // Extract the recv_internal from the dict
+                    dup 0 swap @procdictkeylen idict@ { "internal shortcut error" abort } ifnot
+                    swap
+                    // Delete the recv_internal from the dict
+                    0 swap @procdictkeylen idict- drop
+                    // Delete the recv_external from the dict (it's okay if it's not there)
+                    -1 swap @procdictkeylen idict- drop
+                    // Delete the __tact_selector_hack from the dict
+                    65535 swap @procdictkeylen idict- drop
+                    // Bring the code builder from the bottom of the stack
+                    // because if recv_external extraction is optional, and the number of elements on the stack is not fixed
+                    depth 1- roll
+                    // Swap with the dict from which we extracted recv_internal and (maybe) recv_external
+                    swap
+                    // Check if the dict is empty
+                    dup null?
+                    // Store a copy of this flag in the bottom of the stack
+                    dup depth 1- -roll
+                    {
+                        // If the dict is empty, just drop it (it will be null if it's empty)
+                        drop
+                    }
+                    {
+                        // If the dict is not empty, prepare continuation to be stored in c3
+                        <{
+                            // Save this dict as first ref in this continuation, it will be pushed in runtime by DICTPUSHCONST
+                            swap @procdictkeylen DICTPUSHCONST
+                            // Jump to the needed function by it's index
+                            DICTIGETJMPZ
+                            // If such key is not found, throw 11 along with the key as an argument
+                            11 THROWARG
+                        }> PUSHCONT
+                        // Store the continuation in c3
+                        c3 POP
+                    } cond
+                    // Function id is on top of the (runtime) stack
+                    DUP IFNOTJMP:<{
+                        // place recv_internal here
+                        DROP swap @addop
+                    }>
+                    // Bring back the flag, indicating if the dict is empty or not from the bottom of the stack
+                    depth 1- roll
+                    {
+                        // If the dict is empty, throw 11
+                        11 THROWARG
+                    }
+                    {
+                        // If the dict is not empty, jump to continuation from c3
+                        c3 PUSH JMPX
+                    } cond
+                }> b>
+            } : }END>c
+            current@ context! current!
+        } does @atend !
+  }>
+}END>c

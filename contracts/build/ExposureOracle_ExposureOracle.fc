@@ -1,0 +1,963 @@
+#pragma version =0.4.6;
+#pragma allow-post-modification;
+#pragma compute-asm-ltr;
+
+;; ExposureOracle_ExposureOracle.headers.fc
+;;
+;; Header files for ExposureOracle
+;; NOTE: declarations are sorted for optimal order
+;;
+
+;; __tact_not_null
+forall X -> X __tact_not_null(X x) impure inline;
+
+;; __tact_context_get
+(int, slice, int, slice) __tact_context_get() inline;
+
+;; __tact_dict_get_uint_uint
+int __tact_dict_get_uint_uint(cell d, int kl, int k, int vl) inline;
+
+;; __tact_dict_set_uint_uint
+(cell, ()) __tact_dict_set_uint_uint(cell d, int kl, int k, int v, int vl) inline;
+
+;; __tact_dict_get_uint_cell
+cell __tact_dict_get_uint_cell(cell d, int kl, int k) inline;
+
+;; $OracleRootUpdatedEvent$_store
+builder $OracleRootUpdatedEvent$_store(builder build_0, (int, int, int, int, int, int, int) v) inline;
+
+;; $OracleRootUpdatedEvent$_store_cell
+cell $OracleRootUpdatedEvent$_store_cell((int, int, int, int, int, int, int) v, builder b) inline;
+
+;; $OraclePausedEvent$_store
+builder $OraclePausedEvent$_store(builder build_0, (int, int) v) inline;
+
+;; $OraclePausedEvent$_store_cell
+cell $OraclePausedEvent$_store_cell((int, int) v, builder b) inline;
+
+;; $OracleUnpausedEvent$_store
+builder $OracleUnpausedEvent$_store(builder build_0, (int, int) v) inline;
+
+;; $OracleUnpausedEvent$_store_cell
+cell $OracleUnpausedEvent$_store_cell((int, int) v, builder b) inline;
+
+;; $ExposureOracle$_store
+builder $ExposureOracle$_store(builder build_0, (int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) v) inline;
+
+;; $ExposureOracle$_load
+(slice, ((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int))) $ExposureOracle$_load(slice sc_0) inline;
+
+;; $OracleInfo$_to_external
+(int, slice, int, int, int, int, int, int, int, int, int, int, int) $OracleInfo$_to_external(((int, slice, int, int, int, int, int, int, int, int, int, int, int)) v) inline;
+
+;; $ExposureOracle$init$_load
+(slice, ((int, slice, int, int, int, cell))) $ExposureOracle$init$_load(slice sc_0) inline;
+
+;; $ExposureOracle$_contract_init
+(int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $ExposureOracle$_contract_init(int $networkId, slice $guardian, int $threshold, int $signerCount, int $maxAge, cell $initialSigners) impure inline;
+
+;; $ExposureOracle$_contract_load
+(int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $ExposureOracle$_contract_load() impure inline;
+
+;; $ExposureOracle$_contract_store
+() $ExposureOracle$_contract_store((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) v) impure inline;
+
+;; $global_emit
+() $global_emit(cell $body) impure inline;
+
+;; $global_isValidScoreGrade
+int $global_isValidScoreGrade(int $score, int $grade) impure inline_ref;
+
+;; $Builder$_fun_asSlice
+slice $Builder$_fun_asSlice(builder $self) impure inline;
+
+;; $global_computeExposureLeafHash
+int $global_computeExposureLeafHash(int $addressHash, int $score, int $grade, int $attestationTimestamp) impure inline_ref;
+
+;; $global_computeMerkleNodeHash
+int $global_computeMerkleNodeHash(int $left, int $right) impure inline_ref;
+
+;; $global_computeOracleSigningHash
+int $global_computeOracleSigningHash(int $networkId, slice $oracleAddress, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt) impure inline_ref;
+
+;; $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt
+((int, slice, int, int, int, int, int, int, int, int, int, int, int)) $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt(int $networkId, slice $guardian, int $threshold, int $signerCount, int $maxAge, int $paused, int $hasRoot, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt, int $updatedAt) inline;
+
+;; $ExposureOracle$_fun_get_oracle_info
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), (int, slice, int, int, int, int, int, int, int, int, int, int, int)) $ExposureOracle$_fun_get_oracle_info((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self) impure inline_ref;
+
+;; $ExposureOracle$_fun_get_signer
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_get_signer((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $index) impure inline_ref;
+
+;; $ExposureOracle$_fun_is_siren_active
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_is_siren_active((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self) impure inline_ref;
+
+;; $ExposureOracle$_fun_is_fresh
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_is_fresh((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self) impure inline_ref;
+
+;; $ExposureOracle$_fun_get_signing_hash
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_get_signing_hash((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt) impure inline_ref;
+
+;; $ExposureOracle$_fun_compute_exposure_leaf
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_compute_exposure_leaf((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $addressHash, int $score, int $grade, int $attestationTimestamp) impure inline_ref;
+
+;; $ExposureOracle$_fun_verify_exposure_inclusion
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_verify_exposure_inclusion((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $addressHash, int $score, int $grade, int $attestationTimestamp, cell $proof) impure inline_ref;
+
+;; $OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures
+((int, int, int, int, int, int, int)) $OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures(int $queryId, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt, int $validSignatures) inline;
+
+;; $SendParameters$_constructor_to_value_mode_bounce_body
+((int, cell, cell, cell, int, slice, int)) $SendParameters$_constructor_to_value_mode_bounce_body(slice $to, int $value, int $mode, int $bounce, cell $body) inline;
+
+;; $OraclePausedEvent$_constructor_queryId_pausedAt
+((int, int)) $OraclePausedEvent$_constructor_queryId_pausedAt(int $queryId, int $pausedAt) inline;
+
+;; $OracleUnpausedEvent$_constructor_queryId_unpausedAt
+((int, int)) $OracleUnpausedEvent$_constructor_queryId_unpausedAt(int $queryId, int $unpausedAt) inline;
+
+
+;; ExposureOracle_ExposureOracle.stdlib.fc
+global (int, slice, int, slice) __tact_context;
+global slice __tact_context_sender;
+global cell __tact_child_contract_codes;
+global int __tact_randomized;
+
+forall X -> X __tact_not_null(X x) impure inline {
+    throw_if(128, null?(x)); return x;
+}
+
+(int, slice, int, slice) __tact_context_get() inline {
+    return __tact_context;
+}
+
+int __tact_dict_get_uint_uint(cell d, int kl, int k, int vl) inline {
+    var (r, ok) = udict_get?(d, kl, k);
+    if (ok) {
+        return r~load_uint(vl);
+    } else {
+        return null();
+    }
+}
+
+(cell, ()) __tact_dict_set_uint_uint(cell d, int kl, int k, int v, int vl) inline {
+    if (null?(v)) {
+        var (r, ok) = udict_delete?(d, kl, k);
+        return (r, ());
+    } else {
+        return (udict_set_builder(d, kl, k, begin_cell().store_uint(v, vl)), ());
+    }
+}
+
+cell __tact_dict_get_uint_cell(cell d, int kl, int k) inline {
+    var (r, ok) = udict_get_ref?(d, kl, k);
+    if (ok) {
+        return r;
+    } else {
+        return null();
+    }
+}
+
+(int, int) $global_parseStdAddress(slice $slice) impure asm """
+    REWRITESTDADDR
+""";
+
+slice $Address$_fun_asSlice(slice $self) impure asm "NOP";
+
+builder $global_beginCell() impure asm """
+    NEWC
+""";
+
+int $global_checkSignature(int $hash, slice $signature, int $publicKey) impure asm """
+    CHKSIGNU
+""";
+
+int $global_max(int $x, int $y) impure asm """
+    MAX
+""";
+
+slice $global_myAddress() impure asm """
+    MYADDR
+""";
+
+int $global_myBalance() impure asm """
+    BALANCE FIRST
+""";
+
+() $global_nativeReserve(int $amount, int $mode) impure asm """
+    RAWRESERVE
+""";
+
+() $global_send((int, cell, cell, cell, int, slice, int) $params) impure asm """
+    NEWC
+    b{01} STSLICECONST  // store tag = $0 and ihr_disabled = true
+    1 STI               // store `bounce`
+    b{000} STSLICECONST // store bounced = false and src = addr_none
+    STSLICE             // store `to`
+    SWAP
+    STGRAMS             // store `value`
+    105 PUSHINT         // 1 + 4 + 4 + 64 + 32
+    STZEROES            // store currency_collection, ihr_fee, fwd_fee, created_lt and created_at
+    // → Stack state
+    // s0: Builder
+    // s1: `data`
+    // s2: `code`
+    // s3: `body`
+    // s4: `mode`
+
+    // Group 2: Placing the Builder after code and data, then checking those for nullability
+    s2 XCHG0
+    DUP2
+    ISNULL
+    SWAP
+    ISNULL
+    AND
+    // → Stack state
+    // s0: -1 (true) if `data` and `code` are both null, 0 (false) otherwise
+    // s1: `code`
+    // s2: `data`
+    // s3: Builder
+    // s4: `body`
+    // s5: `mode`
+
+    // Group 3: Left branch of the IFELSE, executed if s0 is -1 (true)
+    <{
+        DROP2 // drop `data` and `code`, since either of those is null
+        b{0} STSLICECONST
+    }> PUSHCONT
+
+    // Group 3: Right branch of the IFELSE, executed if s0 is 0 (false)
+    <{
+        // _ split_depth:(Maybe (## 5))
+        //   special:(Maybe TickTock)
+        //   code:(Maybe ^Cell)
+        //   data:(Maybe ^Cell)
+        //   library:(Maybe ^Cell)
+        // = StateInit;
+        ROT                // place message Builder on top
+        b{10} STSLICECONST // store Maybe = true, Either = false
+        // Start composing inlined StateInit
+        b{00} STSLICECONST // store split_depth and special first
+        STDICT             // store code
+        STDICT             // store data
+        b{0} STSLICECONST  // store library
+    }> PUSHCONT
+
+    // Group 3: IFELSE that does the branching shown above
+    IFELSE
+    // → Stack state
+    // s0: Builder
+    // s1: null or StateInit
+    // s2: `body`
+    // s3: `mode`
+
+    // Group 4: Finalizing the message
+    STDICT // store `body` as ref with an extra Maybe bit, since `body` might be null
+    ENDC
+    // → Stack state
+    // s0: Cell
+    // s1: `mode`
+
+    // Group 5: Sending the message, with `mode` on top
+    SWAP
+    SENDRAWMSG // https://github.com/tact-lang/tact/issues/1558
+""";
+
+() $global_sendRawMessage(cell $msg, int $mode) impure asm """
+    SENDRAWMSG
+""";
+
+cell $Builder$_fun_endCell(builder $self) impure asm """
+    ENDC
+""";
+
+builder $Builder$_fun_storeRef(cell $cell, builder $self) impure asm """
+    STREF
+""";
+
+() $global_emit(cell $body) impure inline {
+    cell $c = $Builder$_fun_endCell($Builder$_fun_storeRef($body, store_uint($global_beginCell(), 15211807202738752817960438464513, 104)));
+    $global_sendRawMessage($c, 0);
+}
+
+int $global_now() impure asm """
+    NOW
+""";
+
+int $Slice$_fun_hashData(slice $self) impure asm """
+    ONE HASHEXT_SHA256
+""";
+
+slice $Cell$_fun_beginParse(cell $self) impure asm """
+    CTOS
+""";
+
+slice $Builder$_fun_asSlice(builder $self) impure inline {
+    var ($self) = $self;
+    return $Cell$_fun_beginParse($Builder$_fun_endCell($self));
+}
+
+builder $Builder$_fun_storeSlice(builder $self, slice $slice) impure asm """
+    STSLICER
+""";
+
+slice $String$_fun_asSlice(slice $self) impure asm "NOP";
+
+(slice, cell) $Slice$_fun_loadRef(slice $self) impure asm( -> 1 0) """
+    LDREF
+""";
+
+(slice, int) $Slice$_fun_loadBool(slice $self) impure asm( -> 1 0) """
+    1 LDI
+""";
+
+int $Slice$_fun_refs(slice $self) impure asm """
+    SREFS
+""";
+
+int $Slice$_fun_bits(slice $self) impure asm """
+    SBITS
+""";
+
+;; ExposureOracle_ExposureOracle.constants.fc
+;; String "qrecon:v2:leaf"
+slice __gen_slice_string_f20967c45fe9aff0854d5be9066b860096ae8923c4738f26e47e4977b3dc8500() asm """
+    B{b5ee9c7241010101001000001c717265636f6e3a76323a6c6561667f430f95} B>boc <s PUSHSLICE
+""";
+
+;; String "qrecon:v2:oracle:ton"
+slice __gen_slice_string_0fa849fe9d369d10ca6392fb1b1d0895bd3da16c36a9a46c5765ca97ddcdf3da() asm """
+    B{b5ee9c72410101010016000028717265636f6e3a76323a6f7261636c653a746f6ea24848e6} B>boc <s PUSHSLICE
+""";
+
+;; Cell FDOMeo/BlkoQZd3DtxEuXdATU7UEPjUQDC5T9xDxRi8=
+cell __gen_cell_cell_14338c7a8fc1964a1065ddc3b7112e5dd01353b5043e35100c2e53f710f1462f() asm """
+    B{b5ee9c7241010101001900002e000000004f7261636c6520726f6f742075706461746564183946ce} B>boc PUSHREF
+""";
+
+;; Cell ghijeteeXOztXtuJSe1FsiI9FY5RCi/qznGd/qHl1ug=
+cell __gen_cell_cell_8218a37ad79e5ceced5edb8949ed45b2223d158e510a2feace719dfea1e5d6e8() asm """
+    B{b5ee9c72410101010013000022000000004f7261636c65207061757365647407341c} B>boc PUSHREF
+""";
+
+;; Cell eOwUmeP5m7mfW5BOqIEzlC6S2KoHGP+N9Mbi3NH5C/Q=
+cell __gen_cell_cell_78ec1499e3f99bb99f5b904ea88133942e92d8aa0718ff8df4c6e2dcd1f90bf4() asm """
+    B{b5ee9c72410101010015000026000000004f7261636c6520756e706175736564b812813f} B>boc PUSHREF
+""";
+
+;; ExposureOracle_ExposureOracle.storage.fc
+;;
+;; Type: SendParameters
+;; TLB: _ mode:int257 body:Maybe ^cell code:Maybe ^cell data:Maybe ^cell value:int257 to:address bounce:bool = SendParameters
+;;
+
+((int, cell, cell, cell, int, slice, int)) $SendParameters$_constructor_to_value_mode_bounce_body(slice $to, int $value, int $mode, int $bounce, cell $body) inline {
+    return ($mode, $body, null(), null(), $value, $to, $bounce);
+}
+
+;;
+;; Type: OracleRootUpdatedEvent
+;; Header: 0x514f0101
+;; TLB: oracle_root_updated_event#514f0101 queryId:uint64 epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 validSignatures:uint8 = OracleRootUpdatedEvent
+;;
+
+builder $OracleRootUpdatedEvent$_store(builder build_0, (int, int, int, int, int, int, int) v) inline {
+    var (v'queryId, v'epoch, v'qreconHeight, v'attestationRoot, v'canaryAlertBitmap, v'issuedAt, v'validSignatures) = v;
+    build_0 = store_uint(build_0, 1364132097, 32);
+    build_0 = build_0.store_uint(v'queryId, 64);
+    build_0 = build_0.store_uint(v'epoch, 64);
+    build_0 = build_0.store_uint(v'qreconHeight, 64);
+    build_0 = build_0.store_uint(v'attestationRoot, 256);
+    build_0 = build_0.store_uint(v'canaryAlertBitmap, 64);
+    build_0 = build_0.store_uint(v'issuedAt, 64);
+    build_0 = build_0.store_uint(v'validSignatures, 8);
+    return build_0;
+}
+
+cell $OracleRootUpdatedEvent$_store_cell((int, int, int, int, int, int, int) v, builder b) inline {
+    return $OracleRootUpdatedEvent$_store(b, v).end_cell();
+}
+
+((int, int, int, int, int, int, int)) $OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures(int $queryId, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt, int $validSignatures) inline {
+    return ($queryId, $epoch, $qreconHeight, $attestationRoot, $canaryAlertBitmap, $issuedAt, $validSignatures);
+}
+
+;;
+;; Type: OraclePausedEvent
+;; Header: 0x514f0102
+;; TLB: oracle_paused_event#514f0102 queryId:uint64 pausedAt:uint64 = OraclePausedEvent
+;;
+
+builder $OraclePausedEvent$_store(builder build_0, (int, int) v) inline {
+    var (v'queryId, v'pausedAt) = v;
+    build_0 = store_uint(build_0, 1364132098, 32);
+    build_0 = build_0.store_uint(v'queryId, 64);
+    build_0 = build_0.store_uint(v'pausedAt, 64);
+    return build_0;
+}
+
+cell $OraclePausedEvent$_store_cell((int, int) v, builder b) inline {
+    return $OraclePausedEvent$_store(b, v).end_cell();
+}
+
+((int, int)) $OraclePausedEvent$_constructor_queryId_pausedAt(int $queryId, int $pausedAt) inline {
+    return ($queryId, $pausedAt);
+}
+
+;;
+;; Type: OracleUnpausedEvent
+;; Header: 0x514f0103
+;; TLB: oracle_unpaused_event#514f0103 queryId:uint64 unpausedAt:uint64 = OracleUnpausedEvent
+;;
+
+builder $OracleUnpausedEvent$_store(builder build_0, (int, int) v) inline {
+    var (v'queryId, v'unpausedAt) = v;
+    build_0 = store_uint(build_0, 1364132099, 32);
+    build_0 = build_0.store_uint(v'queryId, 64);
+    build_0 = build_0.store_uint(v'unpausedAt, 64);
+    return build_0;
+}
+
+cell $OracleUnpausedEvent$_store_cell((int, int) v, builder b) inline {
+    return $OracleUnpausedEvent$_store(b, v).end_cell();
+}
+
+((int, int)) $OracleUnpausedEvent$_constructor_queryId_unpausedAt(int $queryId, int $unpausedAt) inline {
+    return ($queryId, $unpausedAt);
+}
+
+;;
+;; Type: OracleInfo
+;; TLB: _ networkId:int32 guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = OracleInfo
+;;
+
+(int, slice, int, int, int, int, int, int, int, int, int, int, int) $OracleInfo$_to_external(((int, slice, int, int, int, int, int, int, int, int, int, int, int)) v) inline {
+    var (v'networkId, v'guardian, v'threshold, v'signerCount, v'maxAge, v'paused, v'hasRoot, v'epoch, v'qreconHeight, v'attestationRoot, v'canaryAlertBitmap, v'issuedAt, v'updatedAt) = v; 
+    return (v'networkId, v'guardian, v'threshold, v'signerCount, v'maxAge, v'paused, v'hasRoot, v'epoch, v'qreconHeight, v'attestationRoot, v'canaryAlertBitmap, v'issuedAt, v'updatedAt);
+}
+
+((int, slice, int, int, int, int, int, int, int, int, int, int, int)) $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt(int $networkId, slice $guardian, int $threshold, int $signerCount, int $maxAge, int $paused, int $hasRoot, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt, int $updatedAt) inline {
+    return ($networkId, $guardian, $threshold, $signerCount, $maxAge, $paused, $hasRoot, $epoch, $qreconHeight, $attestationRoot, $canaryAlertBitmap, $issuedAt, $updatedAt);
+}
+
+;;
+;; Type: ExposureOracle
+;; TLB: _ networkId:int32 guardian:address threshold:uint8 signerCount:uint8 maxAge:uint32 signers:dict<uint8, uint256> paused:bool hasRoot:bool epoch:uint64 qreconHeight:uint64 attestationRoot:uint256 canaryAlertBitmap:uint64 issuedAt:uint64 updatedAt:uint64 = ExposureOracle
+;;
+
+builder $ExposureOracle$_store(builder build_0, (int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) v) inline {
+    var (v'networkId, v'guardian, v'threshold, v'signerCount, v'maxAge, v'signers, v'paused, v'hasRoot, v'epoch, v'qreconHeight, v'attestationRoot, v'canaryAlertBitmap, v'issuedAt, v'updatedAt) = v;
+    build_0 = build_0.store_int(v'networkId, 32);
+    build_0 = build_0.store_slice(v'guardian);
+    build_0 = build_0.store_uint(v'threshold, 8);
+    build_0 = build_0.store_uint(v'signerCount, 8);
+    build_0 = build_0.store_uint(v'maxAge, 32);
+    build_0 = build_0.store_dict(v'signers);
+    build_0 = build_0.store_int(v'paused, 1);
+    build_0 = build_0.store_int(v'hasRoot, 1);
+    build_0 = build_0.store_uint(v'epoch, 64);
+    build_0 = build_0.store_uint(v'qreconHeight, 64);
+    build_0 = build_0.store_uint(v'attestationRoot, 256);
+    build_0 = build_0.store_uint(v'canaryAlertBitmap, 64);
+    build_0 = build_0.store_uint(v'issuedAt, 64);
+    build_0 = build_0.store_uint(v'updatedAt, 64);
+    return build_0;
+}
+
+(slice, ((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int))) $ExposureOracle$_load(slice sc_0) inline {
+    var v'networkId = sc_0~load_int(32);
+    var v'guardian = sc_0~load_msg_addr();
+    var v'threshold = sc_0~load_uint(8);
+    var v'signerCount = sc_0~load_uint(8);
+    var v'maxAge = sc_0~load_uint(32);
+    var v'signers = sc_0~load_dict();
+    var v'paused = sc_0~load_int(1);
+    var v'hasRoot = sc_0~load_int(1);
+    var v'epoch = sc_0~load_uint(64);
+    var v'qreconHeight = sc_0~load_uint(64);
+    var v'attestationRoot = sc_0~load_uint(256);
+    var v'canaryAlertBitmap = sc_0~load_uint(64);
+    var v'issuedAt = sc_0~load_uint(64);
+    var v'updatedAt = sc_0~load_uint(64);
+    return (sc_0, (v'networkId, v'guardian, v'threshold, v'signerCount, v'maxAge, v'signers, v'paused, v'hasRoot, v'epoch, v'qreconHeight, v'attestationRoot, v'canaryAlertBitmap, v'issuedAt, v'updatedAt));
+}
+
+(slice, ((int, slice, int, int, int, cell))) $ExposureOracle$init$_load(slice sc_0) inline {
+    var v'networkId = sc_0~load_int(257);
+    var v'guardian = sc_0~load_msg_addr();
+    var v'threshold = sc_0~load_int(257);
+    slice sc_1 = sc_0~load_ref().begin_parse();
+    var v'signerCount = sc_1~load_int(257);
+    var v'maxAge = sc_1~load_int(257);
+    var v'initialSigners = sc_1~load_dict();
+    return (sc_0, (v'networkId, v'guardian, v'threshold, v'signerCount, v'maxAge, v'initialSigners));
+}
+
+(int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $ExposureOracle$_contract_load() impure inline {
+    slice $sc = get_data().begin_parse();
+    int $loaded = $sc~load_int(1);
+    if ($loaded) {
+        return $sc~$ExposureOracle$_load();
+    }
+    else {
+        (int $networkId, slice $guardian, int $threshold, int $signerCount, int $maxAge, cell $initialSigners) = $sc~$ExposureOracle$init$_load();
+        $sc.end_parse();
+        return $ExposureOracle$_contract_init($networkId, $guardian, $threshold, $signerCount, $maxAge, $initialSigners);
+    }
+}
+
+() $ExposureOracle$_contract_store((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) v) impure inline {
+    builder b = begin_cell();
+    b = b.store_int(true, 1);
+    b = $ExposureOracle$_store(b, v);
+    set_data(b.end_cell());
+}
+
+;;
+;; Contract ExposureOracle functions
+;;
+
+(int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $ExposureOracle$_contract_init(int $networkId, slice $guardian, int $threshold, int $signerCount, int $maxAge, cell $initialSigners) impure inline {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = (null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null());
+    throw_unless(19791, ( (( (($networkId != 0)) ? (($networkId >= -2147483648)) : (false) )) ? (($networkId <= 2147483647)) : (false) ));
+    var ($guardianStd'workchain, $guardianStd'address) = $global_parseStdAddress($Address$_fun_asSlice($guardian));
+    throw_unless(2911, ($guardianStd'address != 0));
+    throw_unless(13830, ($threshold >= 2));
+    throw_unless(13200, ($signerCount >= $threshold));
+    throw_unless(6562, ($signerCount <= 10));
+    throw_unless(44585, ( (($maxAge >= 60)) ? (($maxAge <= 86400)) : (false) ));
+    cell $cleanSigners = null();
+    int $i = 0;
+    while (($i < $signerCount)) {
+        int $pkOpt = __tact_dict_get_uint_uint($initialSigners, 8, $i, 256);
+        throw_unless(18692, (~ null?($pkOpt)));
+        int $pk = __tact_not_null($pkOpt);
+        throw_unless(58762, ($pk != 0));
+        int $j = 0;
+        while (($j < $i)) {
+            throw_unless(34463, (__tact_not_null(__tact_dict_get_uint_uint($cleanSigners, 8, $j, 256)) != $pk));
+            $j = $j + 1;
+        }
+        $cleanSigners~__tact_dict_set_uint_uint(8, $i, $pk, 256);
+        $i = $i + 1;
+    }
+    $self'networkId = $networkId;
+    $self'guardian = $guardian;
+    $self'threshold = $threshold;
+    $self'signerCount = $signerCount;
+    $self'maxAge = $maxAge;
+    $self'signers = $cleanSigners;
+    $self'paused = false;
+    $self'hasRoot = false;
+    $self'epoch = 0;
+    $self'qreconHeight = 0;
+    $self'attestationRoot = 0;
+    $self'canaryAlertBitmap = 0;
+    $self'issuedAt = 0;
+    $self'updatedAt = 0;
+    return ($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt);
+}
+
+(slice, int) $global_parseCellExoticSafe(cell $c) impure asm """
+    XCTOS
+""";
+
+int $global_isValidScoreGrade(int $score, int $grade) impure inline_ref {
+    if (( (($score < 0)) ? (true) : (($score > 100)) )) {
+        return false;
+    }
+    if (($grade == 85)) {
+        return true;
+    }
+    if (($grade == 65)) {
+        return ($score <= 19);
+    }
+    if (($grade == 66)) {
+        return ( (($score >= 20)) ? (($score <= 39)) : (false) );
+    }
+    if (($grade == 67)) {
+        return ( (($score >= 40)) ? (($score <= 59)) : (false) );
+    }
+    if (($grade == 68)) {
+        return ( (($score >= 60)) ? (($score <= 79)) : (false) );
+    }
+    if (($grade == 70)) {
+        return ( (($score >= 80)) ? (($score <= 100)) : (false) );
+    }
+    return false;
+}
+
+int $global_computeExposureLeafHash(int $addressHash, int $score, int $grade, int $attestationTimestamp) impure inline_ref {
+    return $Slice$_fun_hashData($Builder$_fun_asSlice(store_uint(store_uint(store_uint(store_uint($Builder$_fun_storeSlice(store_uint($global_beginCell(), 0, 8), $String$_fun_asSlice(__gen_slice_string_f20967c45fe9aff0854d5be9066b860096ae8923c4738f26e47e4977b3dc8500())), $addressHash, 256), $score, 8), $grade, 8), $attestationTimestamp, 64)));
+}
+
+int $global_computeMerkleNodeHash(int $left, int $right) impure inline_ref {
+    return $Slice$_fun_hashData($Builder$_fun_asSlice(store_uint(store_uint(store_uint($global_beginCell(), 1, 8), $left, 256), $right, 256)));
+}
+
+int $global_computeOracleSigningHash(int $networkId, slice $oracleAddress, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt) impure inline_ref {
+    var ($std'workchain, $std'address) = $global_parseStdAddress($Address$_fun_asSlice($oracleAddress));
+    return $Slice$_fun_hashData($Builder$_fun_asSlice(store_uint(store_uint(store_uint(store_uint(store_uint(store_uint(store_int(store_int($Builder$_fun_storeSlice($global_beginCell(), $String$_fun_asSlice(__gen_slice_string_0fa849fe9d369d10ca6392fb1b1d0895bd3da16c36a9a46c5765ca97ddcdf3da())), $networkId, 32), $std'workchain, 8), $std'address, 256), $epoch, 64), $qreconHeight, 64), $attestationRoot, 256), $canaryAlertBitmap, 64), $issuedAt, 64)));
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), (int, slice, int, int, int, int, int, int, int, int, int, int, int)) $ExposureOracle$_fun_get_oracle_info((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    var $fresh$ret_36 = $OracleInfo$_constructor_networkId_guardian_threshold_signerCount_maxAge_paused_hasRoot_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_updatedAt($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt);
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_36);
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_get_signer((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $index) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    if (( (($index < 0)) ? (true) : (($index >= $self'signerCount)) )) {
+        var $fresh$ret_37 = null();
+        return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_37);
+    }
+    var $fresh$ret_38 = __tact_dict_get_uint_uint($self'signers, 8, $index, 256);
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_38);
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_is_siren_active((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    var $fresh$ret_39 = ( ($self'hasRoot) ? (($self'canaryAlertBitmap != 0)) : (false) );
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_39);
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_is_fresh((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    var $fresh$ret_40 = ( (( ($self'hasRoot) ? ((~ $self'paused)) : (false) )) ? (($global_now() <= ($self'issuedAt + $self'maxAge))) : (false) );
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_40);
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_get_signing_hash((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    var $fresh$ret_41 = $global_computeOracleSigningHash($self'networkId, $global_myAddress(), $epoch, $qreconHeight, $attestationRoot, $canaryAlertBitmap, $issuedAt);
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_41);
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_compute_exposure_leaf((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $addressHash, int $score, int $grade, int $attestationTimestamp) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    var $fresh$ret_42 = $global_computeExposureLeafHash($addressHash, $score, $grade, $attestationTimestamp);
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_42);
+}
+
+((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int), int) $ExposureOracle$_fun_verify_exposure_inclusion((int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $self, int $addressHash, int $score, int $grade, int $attestationTimestamp, cell $proof) impure inline_ref {
+    var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = $self;
+    if (( (( ((~ $self'hasRoot)) ? (true) : ($self'paused) )) ? (true) : (($global_now() > ($self'issuedAt + $self'maxAge))) )) {
+        var $fresh$ret_43 = false;
+        return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_43);
+    }
+    if (( (( (( (($addressHash < 0)) ? (true) : (($addressHash > 115792089237316195423570985008687907853269984665640564039457584007913129639935)) )) ? (true) : (($attestationTimestamp < 0)) )) ? (true) : (($attestationTimestamp > 18446744073709551615)) )) {
+        var $fresh$ret_44 = false;
+        return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_44);
+    }
+    ifnot ($global_isValidScoreGrade($score, $grade)) {
+        var $fresh$ret_45 = false;
+        return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_45);
+    }
+    int $current = $global_computeExposureLeafHash($addressHash, $score, $grade, $attestationTimestamp);
+    cell $cursor = $proof;
+    int $depth = 0;
+    while ((~ null?($cursor))) {
+        if (($depth >= 32)) {
+            var $fresh$ret_46 = false;
+            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_46);
+        }
+        var ($parsedStep'slice, $parsedStep'isExotic) = $global_parseCellExoticSafe(__tact_not_null($cursor));
+        if ($parsedStep'isExotic) {
+            var $fresh$ret_47 = false;
+            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_47);
+        }
+        slice $step = $parsedStep'slice;
+        if (( (($Slice$_fun_bits($step) != 257)) ? (true) : (($Slice$_fun_refs($step) > 1)) )) {
+            var $fresh$ret_48 = false;
+            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_48);
+        }
+        int $isRightSibling = $step~$Slice$_fun_loadBool();
+        int $sibling = $step~load_uint(256);
+        if (($sibling == $current)) {
+            var $fresh$ret_49 = false;
+            return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_49);
+        }
+        if ($isRightSibling) {
+            $current = $global_computeMerkleNodeHash($current, $sibling);
+        } else {
+            $current = $global_computeMerkleNodeHash($sibling, $current);
+        }
+        if (($Slice$_fun_refs($step) == 1)) {
+            $cursor = $step~$Slice$_fun_loadRef();
+        } else {
+            $cursor = null();
+        }
+        $depth = $depth + 1;
+    }
+    var $fresh$ret_50 = ($current == $self'attestationRoot);
+    return (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt), $fresh$ret_50);
+}
+
+;;
+;; Get methods of a Contract ExposureOracle
+;;
+
+_ %get_oracle_info() method_id(117657) {
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_get_oracle_info();
+    return $OracleInfo$_to_external(res);
+}
+
+_ %get_signer(int $index) method_id(73560) {
+    int $index = $index;
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_get_signer($index);
+    return res;
+}
+
+_ %is_siren_active() method_id(88304) {
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_is_siren_active();
+    return res;
+}
+
+_ %is_fresh() method_id(100030) {
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_is_fresh();
+    return res;
+}
+
+_ %get_signing_hash(int $epoch, int $qreconHeight, int $attestationRoot, int $canaryAlertBitmap, int $issuedAt) method_id(105283) {
+    int $epoch = $epoch;
+    int $qreconHeight = $qreconHeight;
+    int $attestationRoot = $attestationRoot;
+    int $canaryAlertBitmap = $canaryAlertBitmap;
+    int $issuedAt = $issuedAt;
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_get_signing_hash($epoch, $qreconHeight, $attestationRoot, $canaryAlertBitmap, $issuedAt);
+    return res;
+}
+
+_ %compute_exposure_leaf(int $addressHash, int $score, int $grade, int $attestationTimestamp) method_id(82698) {
+    int $addressHash = $addressHash;
+    int $score = $score;
+    int $grade = $grade;
+    int $attestationTimestamp = $attestationTimestamp;
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_compute_exposure_leaf($addressHash, $score, $grade, $attestationTimestamp);
+    return res;
+}
+
+_ %verify_exposure_inclusion(int $addressHash, int $score, int $grade, int $attestationTimestamp, cell $proof) method_id(82733) {
+    int $addressHash = $addressHash;
+    int $score = $score;
+    int $grade = $grade;
+    int $attestationTimestamp = $attestationTimestamp;
+    cell $proof = $proof;
+    var self = $ExposureOracle$_contract_load();
+    var res = self~$ExposureOracle$_fun_verify_exposure_inclusion($addressHash, $score, $grade, $attestationTimestamp, $proof);
+    return res;
+}
+
+;;
+;; Routing of a Contract ExposureOracle
+;;
+
+;; message opcode reader utility: only binary receivers
+;; Returns 32 bit message opcode, otherwise throws the "Invalid incoming message" exit code
+(slice, int) ~load_opcode_internal(slice s) asm( -> 1 0) "32 LDUQ 130 THROWIFNOT";
+
+() recv_internal(int msg_value, cell in_msg_cell, slice in_msg) impure {
+    
+    ;; Context
+    var cs = in_msg_cell.begin_parse();
+    cs~skip_bits(2);
+    var msg_bounceable = cs~load_int(1);
+    var msg_bounced = cs~load_int(1);
+    slice msg_sender_addr = cs~load_msg_addr();
+    __tact_context = (msg_bounceable, msg_sender_addr, msg_value, cs);
+    __tact_context_sender = msg_sender_addr;
+    
+    ;; Load contract data
+    var ($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt) = $ExposureOracle$_contract_load();
+    
+    ;; Handle bounced messages
+    if (msg_bounced) { return (); }
+    int op = 0;
+    int in_msg_length = slice_bits(in_msg);
+    if (in_msg_length >= 32) {
+        op = in_msg~load_uint(32);
+    }
+    ;; Receive UpdateOracleRoot message
+    if (op == 0x514f0001) {
+        var $msg'queryId = in_msg~load_uint(64);
+        var $msg'epoch = in_msg~load_uint(64);
+        var $msg'qreconHeight = in_msg~load_uint(64);
+        var $msg'attestationRoot = in_msg~load_uint(256);
+        var $msg'canaryAlertBitmap = in_msg~load_uint(64);
+        var $msg'issuedAt = in_msg~load_uint(64);
+        var $msg'signatures = in_msg~load_dict();
+        var ($ctx'bounceable, $ctx'sender, $ctx'value, $ctx'raw) = __tact_context_get();
+        throw_unless(38628, (~ $self'paused));
+        throw_unless(23951, ($ctx'value >= 50000000));
+        throw_unless(11910, ($msg'attestationRoot != 0));
+        throw_unless(61619, ($msg'issuedAt > 0));
+        int $currentTime = $global_now();
+        throw_unless(36844, ($msg'issuedAt <= ($currentTime + 300)));
+        throw_unless(39767, (($msg'issuedAt + $self'maxAge) >= $currentTime));
+        if ($self'hasRoot) {
+            throw_unless(29136, ($msg'epoch > $self'epoch));
+            throw_unless(8612, ($msg'qreconHeight >= $self'qreconHeight));
+            throw_unless(21792, ($msg'issuedAt >= $self'issuedAt));
+        } else {
+            throw_unless(60676, ($msg'epoch > 0));
+        }
+        int $digest = $global_computeOracleSigningHash($self'networkId, $global_myAddress(), $msg'epoch, $msg'qreconHeight, $msg'attestationRoot, $msg'canaryAlertBitmap, $msg'issuedAt);
+        int $validCount = 0;
+        int $i = 0;
+        while (($i < $self'signerCount)) {
+            cell $sigCellOpt = __tact_dict_get_uint_cell($msg'signatures, 8, $i);
+            if ((~ null?($sigCellOpt))) {
+                var ($parsedSig'slice, $parsedSig'isExotic) = $global_parseCellExoticSafe(__tact_not_null($sigCellOpt));
+                throw_unless(35314, ( (( ((~ $parsedSig'isExotic)) ? (($Slice$_fun_bits($parsedSig'slice) == 512)) : (false) )) ? (($Slice$_fun_refs($parsedSig'slice) == 0)) : (false) ));
+                int $pk = __tact_not_null(__tact_dict_get_uint_uint($self'signers, 8, $i, 256));
+                throw_unless(48401, $global_checkSignature($digest, $parsedSig'slice, $pk));
+                $validCount = $validCount + 1;
+            }
+            $i = $i + 1;
+        }
+        throw_unless(27765, ($validCount >= $self'threshold));
+        $self'hasRoot = true;
+        $self'epoch = $msg'epoch;
+        $self'qreconHeight = $msg'qreconHeight;
+        $self'attestationRoot = $msg'attestationRoot;
+        $self'canaryAlertBitmap = $msg'canaryAlertBitmap;
+        $self'issuedAt = $msg'issuedAt;
+        $self'updatedAt = $currentTime;
+        $global_emit($OracleRootUpdatedEvent$_store_cell($OracleRootUpdatedEvent$_constructor_queryId_epoch_qreconHeight_attestationRoot_canaryAlertBitmap_issuedAt_validSignatures($msg'queryId, $msg'epoch, $msg'qreconHeight, $msg'attestationRoot, $msg'canaryAlertBitmap, $msg'issuedAt, $validCount), begin_cell()));
+        int $keep = $global_max(($global_myBalance() - $ctx'value), 50000000);
+        $global_nativeReserve($keep, 2);
+        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($ctx'sender, 0, 130, false, __gen_cell_cell_14338c7a8fc1964a1065ddc3b7112e5dd01353b5043e35100c2e53f710f1462f()));
+        $ExposureOracle$_contract_store(($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt));
+        return ();
+    }
+    
+    ;; Receive PauseOracle message
+    if (op == 0x514f0002) {
+        var $msg'queryId = in_msg~load_uint(64);
+        var ($ctx'bounceable, $ctx'sender, $ctx'value, $ctx'raw) = __tact_context_get();
+        throw_unless(1341, ( equal_slices_bits($ctx'sender, $self'guardian) ));
+        throw_unless(23951, ($ctx'value >= 20000000));
+        throw_unless(56955, (~ $self'paused));
+        $self'paused = true;
+        $global_emit($OraclePausedEvent$_store_cell($OraclePausedEvent$_constructor_queryId_pausedAt($msg'queryId, $global_now()), begin_cell()));
+        int $keep = $global_max(($global_myBalance() - $ctx'value), 50000000);
+        $global_nativeReserve($keep, 2);
+        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($ctx'sender, 0, 130, false, __gen_cell_cell_8218a37ad79e5ceced5edb8949ed45b2223d158e510a2feace719dfea1e5d6e8()));
+        $ExposureOracle$_contract_store(($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt));
+        return ();
+    }
+    
+    ;; Receive UnpauseOracle message
+    if (op == 0x514f0003) {
+        var $msg'queryId = in_msg~load_uint(64);
+        var ($ctx'bounceable, $ctx'sender, $ctx'value, $ctx'raw) = __tact_context_get();
+        throw_unless(1341, ( equal_slices_bits($ctx'sender, $self'guardian) ));
+        throw_unless(23951, ($ctx'value >= 20000000));
+        throw_unless(46738, $self'paused);
+        $self'paused = false;
+        $global_emit($OracleUnpausedEvent$_store_cell($OracleUnpausedEvent$_constructor_queryId_unpausedAt($msg'queryId, $global_now()), begin_cell()));
+        int $keep = $global_max(($global_myBalance() - $ctx'value), 50000000);
+        $global_nativeReserve($keep, 2);
+        $global_send($SendParameters$_constructor_to_value_mode_bounce_body($ctx'sender, 0, 130, false, __gen_cell_cell_78ec1499e3f99bb99f5b904ea88133942e92d8aa0718ff8df4c6e2dcd1f90bf4()));
+        $ExposureOracle$_contract_store(($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt));
+        return ();
+    }
+    
+    ;; Receive empty message
+    if ((op == 0) & (in_msg_length <= 32)) {
+        $ExposureOracle$_contract_store(($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt));
+        return ();
+    }
+    ;; Throw if not handled
+    throw(130);
+}
+
+
+() __tact_selector_hack_asm() impure asm """
+@atend @ 1 {
+        execute current@ context@ current!
+        {
+            // The core idea of this function is to save gas by avoiding unnecessary dict jump, when recv_internal/recv_external is called
+            // We want to extract recv_internal/recv_external from the dict and select needed function
+            // not by jumping to the needed function by it's index, but by using usual IF statements.
+
+            }END> b> // Close previous builder, now we have a cell of previous code on top of the stack
+
+            <{ // Start of the new code builder
+                SETCP0
+                // Swap the new code builder with the previous code, now we have previous code on top of the stack
+                swap
+                // Transform cell to slice and load first ref from the previous code, now we have the dict on top of the stack
+                <s ref@
+
+                // Extract the recv_internal from the dict
+                dup 0 swap @procdictkeylen idict@ { "internal shortcut error" abort } ifnot
+                swap
+
+                // Delete the recv_internal from the dict
+                0 swap @procdictkeylen idict- drop
+                // Delete the recv_external from the dict (it's okay if it's not there)
+                -1 swap @procdictkeylen idict- drop
+                // Delete the __tact_selector_hack from the dict
+                65535 swap @procdictkeylen idict- drop
+
+                // Bring the code builder from the bottom of the stack
+                // because if recv_external extraction is optional, and the number of elements on the stack is not fixed
+                depth 1- roll
+                // Swap with the dict from which we extracted recv_internal and (maybe) recv_external
+                swap
+
+                // Check if the dict is empty
+                dup null?
+                // Store a copy of this flag in the bottom of the stack
+                dup depth 1- -roll
+                {
+                    // If the dict is empty, just drop it (it will be null if it's empty)
+                    drop
+                }
+                {
+                    // If the dict is not empty, prepare continuation to be stored in c3
+                    <{
+                        // Save this dict as first ref in this continuation, it will be pushed in runtime by DICTPUSHCONST
+                        swap @procdictkeylen DICTPUSHCONST
+                        // Jump to the needed function by it's index
+                        DICTIGETJMPZ
+                        // If such key is not found, throw 11 along with the key as an argument
+                        11 THROWARG
+                    }> PUSHCONT
+                    // Store the continuation in c3
+                    c3 POP
+                } cond
+
+                // Function id is on top of the (runtime) stack
+                DUP IFNOTJMP:<{
+                    // place recv_internal here
+                    DROP swap @addop
+                }>
+
+                // Bring back the flag, indicating if the dict is empty or not from the bottom of the stack
+                depth 1- roll
+                {
+                    // If the dict is empty, throw 11
+                    11 THROWARG
+                }
+                {
+                    // If the dict is not empty, jump to continuation from c3
+                    c3 PUSH JMPX
+                } cond
+            }> b>
+        } : }END>c
+        current@ context! current!
+    } does @atend !
+""";
+
+() __tact_selector_hack() method_id(65535) {
+    return __tact_selector_hack_asm();
+}

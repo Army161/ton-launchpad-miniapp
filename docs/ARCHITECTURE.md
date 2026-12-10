@@ -13,6 +13,7 @@ Telegram ──► Mini App (Vite/React, Vercel static) ──TON Connect──�
 | `LaunchpadFactory` | Receives `CreateToken`, deploys a `LaunchpadJetton` at `initOf(factory, creator, salt)` and sends it `JettonSetup` with the treasury and liquidity manager fixed at factory deploy. Holds no user funds. |
 | `LaunchpadJetton` | TEP-74 jetton minter **and** bonding curve. Buys mint to the buyer's wallet; sells arrive as burn notifications from the seller's own wallet. Keeps the TON reserve (`realTonRaised`) locked with `nativeReserve` on every trade. Pays fees on every trade. Graduates at 1,500 TON; `Migrate` moves liquidity out once. |
 | `JettonWallet` | Standard TEP-74 wallet. Forwards the burn custom payload so the curve can read the seller's minimum TON. |
+| `ExposureOracle` | Standalone QRECON Tier 2 #8 cross-chain oracle (ADR-016, `testnet`). Verifies $t$-of-$n$ Ed25519 validator bridge roots, exposes Canary Siren status (`is_siren_active`), verifies `0x00`/`0x01` SHA-256 Merkle exposure proofs, and provides a guardian-only pause circuit breaker. Decoupled from V1 launchpad contracts. |
 
 ### Messages
 
@@ -24,9 +25,12 @@ Telegram ──► Mini App (Vite/React, Vercel static) ──TON Connect──�
 | `0x595f07bc` | TEP-74 `burn` with custom payload `SELL(0x53454c4c) minTonOut:coins` | trader → own jetton wallet; value ≥ 0.07 TON |
 | `0x4c500004` | `Migrate{queryId}` | anyone → graduated jetton |
 | `0x4c500005` | `FactoryWithdraw` | factory owner → factory (recovers TON from bounced deploys only) |
+| `0x514f0001` | `UpdateOracleRoot{queryId, epoch, qreconHeight, attestationRoot, canaryAlertBitmap, issuedAt, signatures}` | anyone → `ExposureOracle`; value ≥ 0.05 TON, requires $t$-of-$n$ valid Ed25519 signatures |
+| `0x514f0002` | `PauseOracle{queryId}` | guardian → `ExposureOracle`; trips fail-closed pause breaker |
+| `0x514f0003` | `UnpauseOracle{queryId}` | guardian → `ExposureOracle`; resumes oracle updates |
 
 Events are emitted as external messages: `TokenLaunched`, `TradeEvent`, `ReferralPaidEvent`, `GraduatedEvent`,
-`MigratedEvent`.
+`MigratedEvent`, and (on `ExposureOracle`) `OracleRootUpdatedEvent`, `OraclePausedEvent`, `OracleUnpausedEvent`.
 
 ### Curve maths
 
@@ -64,6 +68,7 @@ liquidity goes to the liquidity manager, which seeds manually with `graduate.ts 
 | `POST /api/image/generate` | authenticated AI token image (ADR-012): `{prompt, model?}` → one image from Vercel AI Gateway → 512 px JPEG in Vercel Blob → `{uri, model, remaining}`. 400 bad prompt or model, 422 the provider refused the prompt, 429 daily limit or the 8 s pause, 503 switched off or the gateway cannot serve (no credits, down). Runs up to 60 s (`vercel.json`) |
 | `GET /api/image/selftest` | preview-only end-to-end check of the generator, 404 without the `IMAGE_SELFTEST` key (SECURITY #29) |
 | `GET /api/health` | configuration presence flags only, incl. `imageUploadConfigured` and `imageGenerationConfigured` |
+| `GET /api/qrecon-status` | read-only, strictly validated proxy for public QRECON testnet (`qrecon-public-testnet-1`) status and hardware-vs-simulated entropy counts (ADR-016); drops internal peer metadata, enforces SSRF/size/timeout guards, caches `s-maxage=15` (`5` if partial), fails safe to `503 no-store` |
 
 There is no database: the chain is the source of truth for tokens, and sessions are stateless (ADR-003).
 
