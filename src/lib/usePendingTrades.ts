@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { fetchLaunchpadToken, waitForToken, type TokenLookup } from './launchpadApi';
-import { addPendingTrade, listPendingTrades, removePendingTrade, tradeConfirmed, type PendingTrade } from './pendingTrades';
+import {
+  addPendingTrade,
+  listPendingTrades,
+  PENDING_MAX_AGE_MS,
+  removePendingTrade,
+  tradeConfirmed,
+  type PendingTrade,
+} from './pendingTrades';
 
 type Lookup = Extract<TokenLookup, { status: 'ok' }>;
 
@@ -35,10 +42,13 @@ export function usePendingTrades(
   }, [pending.length]);
   const generation = useRef(0);
   const watching = useRef(new Set<string>());
+  // Trades storage refused to save (private mode, full quota): watched from memory until they land, are dismissed or expire.
+  const memOnly = useRef(new Set<string>());
   const onDone = useRef(onConfirmed);
   onDone.current = onConfirmed;
 
   const dismiss = useCallback((id: string) => {
+    memOnly.current.delete(id);
     removePendingTrade(id);
     setPending((p) => p.filter((t) => t.id !== id));
   }, []);
@@ -58,17 +68,22 @@ export function usePendingTrades(
         lowSince ??= Date.now();
         return Date.now() - lowSince >= settle;
       };
+      const stillPending = () =>
+        memOnly.current.has(t.id)
+          ? Date.now() - t.createdAt < PENDING_MAX_AGE_MS
+          : listPendingTrades({ token, holder: holder ?? undefined }).some((x) => x.id === t.id);
       void (async () => {
         const first = await fetchLaunchpadToken(token, holder);
         let done: Lookup | null = first.status === 'ok' && check(first) ? first : null;
-        // Keeps checking until it lands, the user dismisses it, or it expires from storage.
-        while (!done && generation.current === gen && listPendingTrades({ token, holder: holder ?? undefined }).some((x) => x.id === t.id)) {
+        // Keeps checking until it lands, the user dismisses it, or it expires.
+        while (!done && generation.current === gen && stillPending()) {
           done = await waitForToken(token, check, holder);
         }
         watching.current.delete(t.id);
         if (generation.current !== gen) return; // stale loop (unmounted or re-keyed): leave state alone
+        memOnly.current.delete(t.id);
         if (!done) {
-          // Gone from storage: another tab confirmed it, or it expired. Drop it from state too.
+          // Gone from storage (another tab confirmed it), dismissed, or expired. Drop it from state too.
           setPending((p) => p.filter((x) => x.id !== t.id));
           return;
         }
@@ -93,7 +108,7 @@ export function usePendingTrades(
   /** Records a trade the wallet just accepted and starts watching it. */
   const track = useCallback(
     (t: PendingTrade) => {
-      addPendingTrade(t);
+      if (!addPendingTrade(t)) memOnly.current.add(t.id);
       watch(t, generation.current);
     },
     [watch],

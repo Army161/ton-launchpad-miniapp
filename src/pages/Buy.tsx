@@ -56,8 +56,13 @@ export function Buy() {
     }
     // The quote, the minimum and the confirmation baseline must come from a live read, never from an older copy.
     if (!live) return;
-    if (balance === null || !address) {
+    if (!address) {
       showToast('Could not read your balance. Try again');
+      return;
+    }
+    if (balance === null) {
+      showToast('Could not read your balance. Checking again…');
+      retry();
       return;
     }
     const minOut = withSlippage(quote.tokensOut);
@@ -173,6 +178,12 @@ export function Buy() {
         <div className={styles.notice} role="status">
           <span>{checking ? 'Loading the live price…' : 'Could not load the live price. Buying resumes once it loads.'}</span>
           {!checking && <button type="button" className="btn-ghost" onClick={retry}>Try again</button>}
+        </div>
+      )}
+      {live && address && balance === null && !busy && (
+        <div className={styles.notice} role="status">
+          <span>Could not read your balance, so buying is paused.</span>
+          <button type="button" className="btn-ghost" onClick={retry}>Try again</button>
         </div>
       )}
       <button type="button" className={`btn-primary ${styles.confirm}`} onClick={confirm} disabled={busy || pending.length > 0 || !quote || (connected && !live)}>

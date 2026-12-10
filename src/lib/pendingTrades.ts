@@ -56,11 +56,13 @@ function readAll(): PendingTrade[] {
   }
 }
 
-function writeAll(trades: PendingTrade[]): void {
+/** Returns false when storage is unavailable or full; the in-page state still works for this visit. */
+function writeAll(trades: PendingTrade[]): boolean {
   try {
     localStorage.setItem(PENDING_KEY, JSON.stringify(trades));
+    return true;
   } catch {
-    // Storage unavailable or full: the in-page state still works for this visit.
+    return false;
   }
 }
 
@@ -73,8 +75,9 @@ export function newQueryId(): bigint {
   }
 }
 
-export function addPendingTrade(t: PendingTrade): void {
-  writeAll([...readAll().filter((x) => x.id !== t.id), t]);
+/** Saves the trade for later visits. Returns false when it could not be saved, so the caller watches it in memory. */
+export function addPendingTrade(t: PendingTrade): boolean {
+  return writeAll([...readAll().filter((x) => x.id !== t.id), t]);
 }
 
 export function removePendingTrade(id: string): void {

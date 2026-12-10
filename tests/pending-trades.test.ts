@@ -82,6 +82,21 @@ describe('pending trade storage', () => {
     expect(() => addPendingTrade(trade())).not.toThrow();
     expect(listPendingTrades()).toEqual([]);
   });
+
+  it('addPendingTrade returns false when storage refuses the write', () => {
+    const boom = () => {
+      throw new Error('denied');
+    };
+    (globalThis as Record<string, unknown>).localStorage = { getItem: boom, setItem: boom, removeItem: boom };
+    expect(addPendingTrade(trade())).toBe(false);
+    delete (globalThis as Record<string, unknown>).localStorage;
+    expect(addPendingTrade(trade())).toBe(false);
+  });
+
+  it('addPendingTrade returns true when the trade was saved', () => {
+    expect(addPendingTrade(trade())).toBe(true);
+    expect(listPendingTrades().map((t) => t.id)).toEqual(['w:1']);
+  });
 });
 
 describe('tradeConfirmed', () => {
