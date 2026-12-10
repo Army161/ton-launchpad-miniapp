@@ -17,6 +17,8 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 export const DEFAULT_QRECON_API_URL = 'https://fpsx6h4ncm6q.ample.run';
 export const UPSTREAM_TIMEOUT_MS = 5_000;
 export const MAX_UPSTREAM_BYTES = 65_536;
+export const FULL_CACHE_MS = 15_000;
+export const PARTIAL_CACHE_MS = 5_000;
 const FULL_CACHE = 's-maxage=15, stale-while-revalidate=30';
 const PARTIAL_CACHE = 's-maxage=5, stale-while-revalidate=15';
 const RETRY_AFTER_SECONDS = '5';
@@ -27,6 +29,8 @@ const CHAIN_ID_RE = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
 const TICKER_RE = /^[A-Z0-9]{1,16}$/;
 const SAFE_ASCII = /^[\x20-\x7e]+$/;
 const IPV4_LITERAL = /^\d{1,3}(\.\d{1,3}){3}$/;
+const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
+const ALL_DIGITS_RE = /^\d+$/;
 
 export interface ValidatedEntropyCounts {
   epochBlocks: number;
@@ -179,8 +183,9 @@ export function parseQreconEntropy(raw: unknown): ValidatedQreconEntropy | null 
 /**
  * Resolves the upstream QRECON base URL with SSRF protections:
  * - Defaults to the public QRECON testnet explorer when unset/blank.
- * - Rejects non-HTTPS, embedded credentials, query/hash parts, IP literals,
- *   empty domain labels, and loopback/local/internal hostnames.
+ * - Rejects non-HTTPS, embedded credentials, non-default ports, non-root paths,
+ *   query/hash parts, IP literals, invalid/numeric DNS labels, and
+ *   loopback/local/internal/arpa hostnames.
  */
 export function resolveUpstreamBaseUrl(raw?: string): string | null {
   const candidate = (raw ?? '').trim();
@@ -193,21 +198,26 @@ export function resolveUpstreamBaseUrl(raw?: string): string | null {
   }
   if (parsed.protocol !== 'https:') return null;
   if (parsed.username || parsed.password) return null;
+  if (parsed.port !== '') return null;
+  if (parsed.pathname !== '/') return null;
   if (parsed.search || parsed.hash) return null;
 
   const host = parsed.hostname.toLowerCase();
-  if (!host || host.includes(':')) return null; // rejects IPv6 literals and empty hosts
+  if (!host || host.length > 253 || host.includes(':')) return null; // rejects IPv6 literals and empty/oversized hosts
   if (IPV4_LITERAL.test(host)) return null;
   if (
     host === 'localhost' ||
     host.endsWith('.localhost') ||
     host.endsWith('.local') ||
-    host.endsWith('.internal')
+    host.endsWith('.localdomain') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.arpa')
   ) {
     return null;
   }
   const labels = host.split('.');
-  if (labels.length < 2 || labels.some((l) => l.length === 0)) return null;
+  if (labels.length < 2 || labels.some((l) => !DNS_LABEL_RE.test(l))) return null;
+  if (ALL_DIGITS_RE.test(labels[labels.length - 1])) return null;
 
   return parsed.origin;
 }
@@ -262,7 +272,10 @@ async function fetchJsonBounded(url: string, timeoutMs: number): Promise<unknown
       signal: controller.signal,
       headers: { Accept: 'application/json' },
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await response.body?.cancel().catch(() => undefined);
+      return null;
+    }
 
     const declaredLen = response.headers.get('content-length');
     if (declaredLen !== null) {
@@ -285,62 +298,75 @@ async function fetchJsonBounded(url: string, timeoutMs: number): Promise<unknown
   }
 }
 
-function setSecurityHeaders(res: VercelResponse) {
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.setHeader('Referrer-Policy', 'no-referrer');
-  res.setHeader('X-QRECON-Network-Type', 'testnet');
+interface QreconStatusPayload {
+  ok: true;
+  degraded: false;
+  partial: boolean;
+  readiness: 'testnet';
+  chainId: string;
+  name: string;
+  ticker: string;
+  networkType: string;
+  signatureScheme: string;
+  height: number;
+  tipHash: string;
+  tipTime: number;
+  serverTime: number;
+  blockTimeSec: number;
+  emptyBlockIntervalSec: number;
+  validators: number;
+  mempool: number;
+  beacon: string;
+  entropy: {
+    epochBlocks: number;
+    epochLength: number;
+    hardwareSeededEpochs: number;
+    simulatedEpochs: number;
+    hardwareShareBps: number;
+    provenanceLevel: 'operator-attested-qpu' | 'simulated-only';
+    crossChecked: boolean;
+  };
+  fetchedAt: string;
 }
 
-function degradedResponse(res: VercelResponse) {
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Retry-After', RETRY_AFTER_SECONDS);
-  return res.status(503).json({
-    ok: false,
-    degraded: true,
-    readiness: 'testnet',
-    networkType: FALLBACK_NETWORK_TYPE,
-    error: 'QRECON upstream temporarily unavailable',
-  });
+let cachedSnapshot: { baseUrl: string; payload: QreconStatusPayload; expiresAt: number } | null = null;
+let inFlightFetch: { baseUrl: string; promise: Promise<QreconStatusPayload | null> } | null = null;
+
+/** Clears the in-instance response cache and in-flight coalescing slot (used by tests). */
+export function resetQreconStatusCache() {
+  cachedSnapshot = null;
+  inFlightFetch = null;
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
-  setSecurityHeaders(res);
+function entropyCountsEqual(a: ValidatedEntropyCounts, b: ValidatedEntropyCounts): boolean {
+  return (
+    a.epochBlocks === b.epochBlocks &&
+    a.epochLength === b.epochLength &&
+    a.hardwareSeededEpochs === b.hardwareSeededEpochs &&
+    a.simulatedEpochs === b.simulatedEpochs
+  );
+}
 
-  if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
-    res.setHeader('Allow', 'GET, HEAD');
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(405).json({ error: 'Method not allowed' });
-  }
-
-  const baseUrl = resolveUpstreamBaseUrl(process.env.QRECON_API_URL);
-  if (!baseUrl) {
-    console.warn('[qrecon-status] Invalid QRECON_API_URL configuration');
-    return degradedResponse(res);
-  }
-
+async function fetchSnapshot(baseUrl: string): Promise<QreconStatusPayload | null> {
   const [rawStatus, rawEntropy] = await Promise.all([
     fetchJsonBounded(`${baseUrl}/api/status`, UPSTREAM_TIMEOUT_MS),
     fetchJsonBounded(`${baseUrl}/api/entropy`, UPSTREAM_TIMEOUT_MS),
   ]);
 
   const status = parseQreconStatus(rawStatus);
-  if (!status) {
-    return degradedResponse(res);
-  }
+  if (!status) return null;
 
   const entropy = parseQreconEntropy(rawEntropy);
-  const counts = entropy ? entropy.chain : status.quantum;
-  const partial = entropy === null;
+  const crossChecked = entropy !== null && entropyCountsEqual(entropy.chain, status.quantum);
+  const partial = !crossChecked;
+  const counts = status.quantum;
   const hardwareShareBps =
     counts.epochBlocks > 0
       ? Math.round((counts.hardwareSeededEpochs * 10_000) / counts.epochBlocks)
       : 0;
+  const provenanceLevel = counts.hardwareSeededEpochs > 0 ? 'operator-attested-qpu' : 'simulated-only';
 
-  res.setHeader('Cache-Control', partial ? PARTIAL_CACHE : FULL_CACHE);
-  res.setHeader('X-QRECON-Chain-Id', status.chainId);
-  res.setHeader('X-QRECON-Tip-Height', String(status.height));
-
-  return res.status(200).json({
+  return {
     ok: true,
     degraded: false,
     partial,
@@ -365,9 +391,83 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       hardwareSeededEpochs: counts.hardwareSeededEpochs,
       simulatedEpochs: counts.simulatedEpochs,
       hardwareShareBps,
-      provenanceLevel: 'operator-attested-qpu',
-      crossChecked: !partial,
+      provenanceLevel,
+      crossChecked,
     },
     fetchedAt: new Date().toISOString(),
+  };
+}
+
+function loadSnapshotCoalesced(baseUrl: string): Promise<QreconStatusPayload | null> {
+  const now = Date.now();
+  if (cachedSnapshot && cachedSnapshot.baseUrl === baseUrl && now < cachedSnapshot.expiresAt) {
+    return Promise.resolve(cachedSnapshot.payload);
+  }
+  if (inFlightFetch && inFlightFetch.baseUrl === baseUrl) {
+    return inFlightFetch.promise;
+  }
+  const promise = fetchSnapshot(baseUrl)
+    .then((payload) => {
+      if (payload) {
+        const ttl = payload.partial ? PARTIAL_CACHE_MS : FULL_CACHE_MS;
+        cachedSnapshot = { baseUrl, payload, expiresAt: Date.now() + ttl };
+      }
+      return payload;
+    })
+    .finally(() => {
+      if (inFlightFetch?.promise === promise) {
+        inFlightFetch = null;
+      }
+    });
+  inFlightFetch = { baseUrl, promise };
+  return promise;
+}
+
+function setSecurityHeaders(res: VercelResponse) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('X-QRECON-Network-Type', 'testnet');
+}
+
+function degradedResponse(res: VercelResponse, headOnly: boolean) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Retry-After', RETRY_AFTER_SECONDS);
+  if (headOnly) return res.status(503).end();
+  return res.status(503).json({
+    ok: false,
+    degraded: true,
+    readiness: 'testnet',
+    networkType: FALLBACK_NETWORK_TYPE,
+    error: 'QRECON upstream temporarily unavailable',
   });
+}
+
+export default async function handler(req: VercelRequest, res: VercelResponse) {
+  setSecurityHeaders(res);
+
+  const method = req.method ?? 'GET';
+  if (method !== 'GET' && method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD');
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+  const headOnly = method === 'HEAD';
+
+  const baseUrl = resolveUpstreamBaseUrl(process.env.QRECON_API_URL);
+  if (!baseUrl) {
+    console.warn('[qrecon-status] Invalid QRECON_API_URL configuration');
+    return degradedResponse(res, headOnly);
+  }
+
+  const payload = await loadSnapshotCoalesced(baseUrl);
+  if (!payload) {
+    return degradedResponse(res, headOnly);
+  }
+
+  res.setHeader('Cache-Control', payload.partial ? PARTIAL_CACHE : FULL_CACHE);
+  res.setHeader('X-QRECON-Chain-Id', payload.chainId);
+  res.setHeader('X-QRECON-Tip-Height', String(payload.height));
+
+  if (headOnly) return res.status(200).end();
+  return res.status(200).json(payload);
 }

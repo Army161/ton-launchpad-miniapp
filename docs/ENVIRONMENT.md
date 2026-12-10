@@ -34,6 +34,7 @@ Never put a key, token, secret or mnemonic in a `VITE_*` variable. The validator
 | `IMAGE_GEN_MODELS` | optional | comma-separated AI Gateway model ids to offer, out of `meta/muse-image-1.0`, `spacexai/grok-imagine-image`, `openai/gpt-image-1-mini`, `google/gemini-2.5-flash-image`; default all four. A list with no known id switches the generator off |
 | `AI_GATEWAY_API_KEY` | optional secret | only where the deployment's OIDC token is not available; on Vercel the function uses that token and no key is needed |
 | `IMAGE_SELFTEST` | preview only | throwaway key (32+ characters) that opens `GET /api/image/selftest` on a preview; `off` or unset otherwise. Never set in Production |
+| `QRECON_API_URL` | optional | overrides the upstream QRECON public testnet explorer origin for `GET /api/qrecon-status` (ADR-016); defaults to `https://fpsx6h4ncm6q.ample.run`. Must be a clean public `https://` origin (no path, credentials, non-443 port, IP literal, or loopback/local/internal/arpa host); zero secrets |
 | `TONAPI_KEY` | not used | reserved; no code reads it |
 
 ## Local deployment only (never in Vercel, never committed)

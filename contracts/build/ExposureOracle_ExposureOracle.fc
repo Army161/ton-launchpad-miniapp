@@ -158,6 +158,12 @@ cell __tact_dict_get_uint_cell(cell d, int kl, int k) inline {
     }
 }
 
+(int, int) $global_parseStdAddress(slice $slice) impure asm """
+    REWRITESTDADDR
+""";
+
+slice $Address$_fun_asSlice(slice $self) impure asm "NOP";
+
 builder $global_beginCell() impure asm """
     NEWC
 """;
@@ -274,10 +280,6 @@ builder $Builder$_fun_storeRef(cell $cell, builder $self) impure asm """
     $global_sendRawMessage($c, 0);
 }
 
-(int, int) $global_parseStdAddress(slice $slice) impure asm """
-    REWRITESTDADDR
-""";
-
 int $global_now() impure asm """
     NOW
 """;
@@ -300,8 +302,6 @@ builder $Builder$_fun_storeSlice(builder $self, slice $slice) impure asm """
 """;
 
 slice $String$_fun_asSlice(slice $self) impure asm "NOP";
-
-slice $Address$_fun_asSlice(slice $self) impure asm "NOP";
 
 (slice, cell) $Slice$_fun_loadRef(slice $self) impure asm( -> 1 0) """
     LDREF
@@ -519,7 +519,9 @@ builder $ExposureOracle$_store(builder build_0, (int, slice, int, int, int, cell
 
 (int, slice, int, int, int, cell, int, int, int, int, int, int, int, int) $ExposureOracle$_contract_init(int $networkId, slice $guardian, int $threshold, int $signerCount, int $maxAge, cell $initialSigners) impure inline {
     var (($self'networkId, $self'guardian, $self'threshold, $self'signerCount, $self'maxAge, $self'signers, $self'paused, $self'hasRoot, $self'epoch, $self'qreconHeight, $self'attestationRoot, $self'canaryAlertBitmap, $self'issuedAt, $self'updatedAt)) = (null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null(), null());
-    throw_unless(19791, ($networkId != 0));
+    throw_unless(19791, ( (( (($networkId != 0)) ? (($networkId >= -2147483648)) : (false) )) ? (($networkId <= 2147483647)) : (false) ));
+    var ($guardianStd'workchain, $guardianStd'address) = $global_parseStdAddress($Address$_fun_asSlice($guardian));
+    throw_unless(2911, ($guardianStd'address != 0));
     throw_unless(13830, ($threshold >= 2));
     throw_unless(13200, ($signerCount >= $threshold));
     throw_unless(6562, ($signerCount <= 10));
@@ -785,6 +787,7 @@ _ %verify_exposure_inclusion(int $addressHash, int $score, int $grade, int $atte
         var ($ctx'bounceable, $ctx'sender, $ctx'value, $ctx'raw) = __tact_context_get();
         throw_unless(38628, (~ $self'paused));
         throw_unless(23951, ($ctx'value >= 50000000));
+        throw_unless(11910, ($msg'attestationRoot != 0));
         throw_unless(61619, ($msg'issuedAt > 0));
         int $currentTime = $global_now();
         throw_unless(36844, ($msg'issuedAt <= ($currentTime + 300)));

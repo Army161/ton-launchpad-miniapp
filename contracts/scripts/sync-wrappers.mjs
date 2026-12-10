@@ -18,6 +18,18 @@ mkdirSync(outDir, { recursive: true });
 for (const { src: srcName, out: outName } of wrappers) {
   const src = readFileSync(join(buildDir, srcName), 'utf8');
   const header = '// @ts-nocheck\n// GENERATED from contracts/build by contracts/scripts/sync-wrappers.mjs. Do not edit.\n';
-  writeFileSync(join(outDir, outName), header + src);
+  writeFileSync(join(outDir, outName), header + src, 'utf8');
+}
+
+// Normalize the absolute checkout path in ExposureOracle's generated .fif header
+// so local filesystem paths never leak into public diffs while preserving UTF-8.
+const oracleFifPath = join(buildDir, 'ExposureOracle_ExposureOracle.fif');
+const oracleFif = readFileSync(oracleFifPath, 'utf8');
+const normalizedOracleFif = oracleFif.replace(
+  /^(\/\/ automatically generated from `@stdlib\/std\/stdlib\.fc` `)[^`]*?(contracts[\\/]+build[\\/]+ExposureOracle_ExposureOracle\.fc`)/,
+  '$1contracts/build/ExposureOracle_ExposureOracle.fc`',
+);
+if (normalizedOracleFif !== oracleFif) {
+  writeFileSync(oracleFifPath, normalizedOracleFif, 'utf8');
 }
 console.log(`Synced ${wrappers.length} wrappers to src/contracts`);

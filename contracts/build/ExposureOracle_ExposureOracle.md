@@ -1,6 +1,6 @@
 # Tact compilation report
 Contract: ExposureOracle
-BoC Size: 2921 bytes
+BoC Size: 2689 bytes
 
 ## Structures (Structs and Messages)
 Total structures: 18
@@ -150,8 +150,10 @@ Argument: proof
 * 136: Invalid standard address
 * 138: Not a basechain address
 * 1341: Only guardian
+* 2911: Invalid guardian
 * 6562: Too many signers
 * 8612: Height cannot regress
+* 11910: Invalid attestationRoot
 * 13200: Signer count below threshold
 * 13830: Threshold must be at least 2
 * 18692: Missing signer key

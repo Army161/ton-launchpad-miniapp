@@ -305,19 +305,22 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             expect(await oracle.getGetSigner(-1n)).toBeNull();
         });
 
-        it('rejects invalid networkId, threshold < 2, count < threshold, count > 10, and invalid maxAge', async () => {
-            const badConfigs: Array<[bigint, bigint, bigint, bigint, Dictionary<number, bigint>, number]> = [
-                [0n, 2n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Invalid networkId']],
-                [TON_TESTNET_ID, 1n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Threshold must be at least 2']],
-                [TON_TESTNET_ID, 3n, 2n, MAX_AGE, buildSignerDict(validatorKeys.slice(0, 2)), OE['Signer count below threshold']],
-                [TON_TESTNET_ID, 2n, 11n, MAX_AGE, buildSignerDict(validatorKeys), OE['Too many signers']],
-                [TON_TESTNET_ID, 2n, 3n, 59n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
-                [TON_TESTNET_ID, 2n, 3n, 86_401n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
+        it('rejects invalid/out-of-range networkId, zero guardian, threshold < 2, count < threshold, count > 10, and invalid maxAge', async () => {
+            const badConfigs: Array<[bigint, Address, bigint, bigint, bigint, Dictionary<number, bigint>, number]> = [
+                [0n, guardian.address, 2n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Invalid networkId']],
+                [2_147_483_648n, guardian.address, 2n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Invalid networkId']],
+                [-2_147_483_649n, guardian.address, 2n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Invalid networkId']],
+                [TON_TESTNET_ID, new Address(0, Buffer.alloc(32)), 2n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Invalid guardian']],
+                [TON_TESTNET_ID, guardian.address, 1n, 3n, MAX_AGE, buildSignerDict(validatorKeys), OE['Threshold must be at least 2']],
+                [TON_TESTNET_ID, guardian.address, 3n, 2n, MAX_AGE, buildSignerDict(validatorKeys.slice(0, 2)), OE['Signer count below threshold']],
+                [TON_TESTNET_ID, guardian.address, 2n, 11n, MAX_AGE, buildSignerDict(validatorKeys), OE['Too many signers']],
+                [TON_TESTNET_ID, guardian.address, 2n, 3n, 59n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
+                [TON_TESTNET_ID, guardian.address, 2n, 3n, 86_401n, buildSignerDict(validatorKeys), OE['Invalid maxAge']],
             ];
 
-            for (const [networkId, threshold, count, maxAge, signers, expectedExit] of badConfigs) {
+            for (const [networkId, guardAddr, threshold, count, maxAge, signers, expectedExit] of badConfigs) {
                 const bad = blockchain.openContract(
-                    await ExposureOracle.fromInit(networkId, guardian.address, threshold, count, maxAge, signers),
+                    await ExposureOracle.fromInit(networkId, guardAddr, threshold, count, maxAge, signers),
                 );
                 const res = await bad.send(guardian.getSender(), { value: toNano('0.2') }, null);
                 expect(res.transactions).toHaveTransaction({
@@ -567,6 +570,22 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
                 success: false,
                 exitCode: OE['Invalid signature format'],
             });
+
+            // 5. Malformed signature cell carrying an unexpected child ref (512 bits + 1 ref)
+            const sigWithRef = buildSignatureDict(digest, [{ index: 0, keyPair: validatorKeys[0] }]);
+            sigWithRef.set(
+                1,
+                beginCell()
+                    .storeBuffer(sign(digest, validatorKeys[1].secretKey))
+                    .storeRef(beginCell().storeUint(1, 8).endCell())
+                    .endCell(),
+            );
+            const r5 = await submitRoot({ epoch: 1n, attestationRoot: root, signatures: sigWithRef });
+            expect(r5.transactions).toHaveTransaction({
+                to: oracle.address,
+                success: false,
+                exitCode: OE['Invalid signature format'],
+            });
         });
 
         it('rejects cross-network (testnet -> mainnet) and cross-instance signature replay', async () => {
@@ -664,13 +683,104 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
             });
         });
 
-        it('bounces under-funded updates below UPDATE_MIN_GAS', async () => {
+        it('bounces under-funded updates below UPDATE_MIN_GAS and zero attestationRoot / issuedAt', async () => {
             const res = await submitRoot({ epoch: 1n, value: toNano('0.01') });
             expect(res.transactions).toHaveTransaction({
                 to: oracle.address,
                 success: false,
                 exitCode: OE['Insufficient gas'],
             });
+
+            const zeroRoot = await submitRoot({ epoch: 1n, attestationRoot: 0n });
+            expect(zeroRoot.transactions).toHaveTransaction({
+                to: oracle.address,
+                success: false,
+                exitCode: OE['Invalid attestationRoot'],
+            });
+
+            const zeroTs = await submitRoot({ epoch: 1n, issuedAt: 0n });
+            expect(zeroTs.transactions).toHaveTransaction({
+                to: oracle.address,
+                success: false,
+                exitCode: OE['Invalid issuedAt'],
+            });
+        });
+
+        it('commits urgent 10-of-10 Siren update and guardian pause even when storage rent depleted balance below ORACLE_MIN_STORAGE', async () => {
+            const tenKeys = Array.from({ length: 10 }, (_, i) => deterministicKeyPair(`depleted-val-${i}`));
+            const depletedOracle = blockchain.openContract(
+                await ExposureOracle.fromInit(
+                    TON_TESTNET_ID,
+                    guardian.address,
+                    10n,
+                    10n,
+                    MAX_AGE,
+                    buildSignerDict(tenKeys),
+                ),
+            );
+            // Deploy with tight balance, then advance clock by 10 years so TVM storage rent
+            // drains the contract well below ORACLE_MIN_STORAGE (0.05 TON).
+            const dep = await depletedOracle.send(guardian.getSender(), { value: toNano('0.06') }, null);
+            expect(dep.transactions).toHaveTransaction({ to: depletedOracle.address, deploy: true, success: true });
+
+            blockchain.now = BASE_TIME + 10 * 365 * 86_400;
+            // Send a tiny 0.001 TON top-up to force TVM to collect accumulated storage rent.
+            await depletedOracle.send(stranger.getSender(), { value: toNano('0.001') }, null);
+            const balanceAfterRent = (await blockchain.getContract(depletedOracle.address)).balance;
+            expect(balanceAfterRent).toBeLessThan(toNano('0.05'));
+
+            const root = addrHash('urgent-siren-depleted');
+            const issuedAt = BigInt(blockchain.now);
+            const digest = offchainOracleDigest(
+                TON_TESTNET_ID,
+                depletedOracle.address,
+                1n,
+                99_000n,
+                root,
+                1n,
+                issuedAt,
+            );
+            const sigs = buildSignatureDict(
+                digest,
+                tenKeys.map((keyPair, index) => ({ index, keyPair })),
+            );
+
+            // Urgent 10-of-10 Siren update at exact UPDATE_MIN_GAS (0.05 TON) MUST still commit.
+            const sirenRes = await depletedOracle.send(
+                relayer.getSender(),
+                { value: toNano('0.05') },
+                {
+                    $$type: 'UpdateOracleRoot',
+                    queryId: 88n,
+                    epoch: 1n,
+                    qreconHeight: 99_000n,
+                    attestationRoot: root,
+                    canaryAlertBitmap: 1n,
+                    issuedAt,
+                    signatures: sigs,
+                },
+            );
+            expect(sirenRes.transactions).toHaveTransaction({
+                from: relayer.address,
+                to: depletedOracle.address,
+                success: true,
+            });
+            expect(await depletedOracle.getIsSirenActive()).toBe(true);
+            expect((await depletedOracle.getGetOracleInfo()).epoch).toBe(1n);
+
+            // Guardian pause at exact GUARDIAN_MIN_GAS (0.02 TON) MUST also commit from depleted balance.
+            const pauseRes = await depletedOracle.send(
+                guardian.getSender(),
+                { value: toNano('0.02') },
+                { $$type: 'PauseOracle', queryId: 89n },
+            );
+            expect(pauseRes.transactions).toHaveTransaction({
+                from: guardian.address,
+                to: depletedOracle.address,
+                success: true,
+            });
+            expect(await depletedOracle.getIsFresh()).toBe(false);
+            expect(await depletedOracle.getIsSirenActive()).toBe(true);
         });
     });
 
@@ -847,6 +957,24 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
                 { $$type: 'PauseOracle', queryId: 3n },
             );
             expect(pause.transactions).toHaveTransaction({ to: oracle.address, success: true });
+            const pauseTx = findTransaction(pause.transactions, { to: oracle.address, success: true });
+            const pauseExt = pauseTx!.outMessages.values().find((m) => m.info.type === 'external-out');
+            expect(pauseExt).toBeDefined();
+            const pauseSlice = pauseExt!.body.beginParse();
+            expect(pauseSlice.loadUint(32)).toBe(0x514f0102);
+            expect(pauseSlice.loadUintBig(64)).toBe(3n);
+            expect(pauseSlice.loadUintBig(64)).toBe(BigInt(BASE_TIME));
+
+            const lowGasUnpause = await oracle.send(
+                guardian.getSender(),
+                { value: toNano('0.01') },
+                { $$type: 'UnpauseOracle', queryId: 99n },
+            );
+            expect(lowGasUnpause.transactions).toHaveTransaction({
+                to: oracle.address,
+                success: false,
+                exitCode: OE['Insufficient gas'],
+            });
 
             const doublePause = await oracle.send(
                 guardian.getSender(),
@@ -883,6 +1011,24 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
                 { $$type: 'UnpauseOracle', queryId: 6n },
             );
             expect(unpause.transactions).toHaveTransaction({ to: oracle.address, success: true });
+            const unpauseTx = findTransaction(unpause.transactions, { to: oracle.address, success: true });
+            const unpauseExt = unpauseTx!.outMessages.values().find((m) => m.info.type === 'external-out');
+            expect(unpauseExt).toBeDefined();
+            const unpauseSlice = unpauseExt!.body.beginParse();
+            expect(unpauseSlice.loadUint(32)).toBe(0x514f0103);
+            expect(unpauseSlice.loadUintBig(64)).toBe(6n);
+            expect(unpauseSlice.loadUintBig(64)).toBe(BigInt(BASE_TIME));
+
+            const lowGasPause = await oracle.send(
+                guardian.getSender(),
+                { value: toNano('0.01') },
+                { $$type: 'PauseOracle', queryId: 100n },
+            );
+            expect(lowGasPause.transactions).toHaveTransaction({
+                to: oracle.address,
+                success: false,
+                exitCode: OE['Insufficient gas'],
+            });
 
             const resumed = await submitRoot({ epoch: 1n });
             expect(resumed.transactions).toHaveTransaction({ to: oracle.address, success: true });
@@ -1031,11 +1177,32 @@ describe('ExposureOracle (QRECON Tier 2 #8)', () => {
                 ),
             ).toBe(false);
 
-            // Attack 5: proof deeper than MAX_MERKLE_DEPTH (33 steps).
-            const deepSteps: ProofStep[] = Array.from({ length: 33 }, (_, i) => ({
+            // Attack 5: exact MAX_MERKLE_DEPTH (32 steps) succeeds within TVM gas, while 33 fails closed.
+            const maxDepthSteps: ProofStep[] = Array.from({ length: 32 }, (_, i) => ({
                 isRightSibling: i % 2 === 0,
-                sibling: BigInt(i + 1),
+                sibling: addrHash(`depth-sibling-${i}`),
             }));
+            let expectedDepth32Root = leaves3[0];
+            for (const step of maxDepthSteps) {
+                expectedDepth32Root = step.isRightSibling
+                    ? offchainNodeHash(expectedDepth32Root, step.sibling)
+                    : offchainNodeHash(step.sibling, expectedDepth32Root);
+            }
+            await submitRoot({ epoch: 3n, qreconHeight: 11_803n, attestationRoot: expectedDepth32Root });
+            expect(
+                await oracle.getVerifyExposureInclusion(
+                    three[0].addr,
+                    three[0].score,
+                    three[0].grade,
+                    ts,
+                    encodeProofCell(maxDepthSteps),
+                ),
+            ).toBe(true);
+
+            const deepSteps: ProofStep[] = [
+                ...maxDepthSteps,
+                { isRightSibling: true, sibling: addrHash('depth-sibling-32') },
+            ];
             expect(
                 await oracle.getVerifyExposureInclusion(
                     three[0].addr,

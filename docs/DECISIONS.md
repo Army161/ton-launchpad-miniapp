@@ -216,18 +216,24 @@ buy-and-burn).
   testnet-to-mainnet and cross-instance signature replay even if identical guardians and signers are deployed on both
   networks.
 - **Replay, staleness, Merkle, and circuit-breaker invariants:**
-  - Strict monotonic `epoch`, non-regressing `qreconHeight` and `issuedAt`, staleness TTL `maxAge` (`60..86400 s`,
-    recommended `3600 s`), and future-skew cap (`300 s`).
+  - Non-zero `int32` `networkId` and non-zero `guardian` validated at `init`; non-zero `attestationRoot`, strict
+    monotonic `epoch`, non-regressing `qreconHeight` and `issuedAt`, staleness TTL `maxAge` (`60..86400 s`, recommended
+    `3600 s`), and future-skew cap (`300 s`) enforced on every `UpdateOracleRoot`.
   - `verify_exposure_inclusion` verifies `0x00` leaf / `0x01` internal-node SHA-256 Merkle branches up to depth 32,
     rejects odd-node self-duplication (`sibling == current`, mitigating CVE-2012-2459), validates score/grade bands and
     integer bounds, and fails closed when uninitialized, paused, or expired.
   - Guardian (`PauseOracle` / `UnpauseOracle`) has zero financial withdrawal or root-forging authority and can never
     silence an active Canary Siren (`is_siren_active()` stays `true` even while paused).
   - Unused gas is returned cleanly to permissionless submitters (`nativeReserve(..., ReserveAtMost)` +
-    `SendRemainingBalance | SendIgnoreErrors`), so urgent Siren updates still commit even after storage-rent decay.
+    `SendRemainingBalance | SendIgnoreErrors`), proven in sandbox even when 10 years of storage-rent decay has depleted
+    contract balance below `ORACLE_MIN_STORAGE`.
 - **Read-only status proxy (`GET /api/qrecon-status`):** Strictly allowlists validated public fields from QRECON public
-  testnet `/api/status` and `/api/entropy`, strips internal loopback `peers`, enforces SSRF hostname validation, `5 s`
-  abort timeout, `64 KiB` body cap, `redirect: 'error'`, and fails safe to `503 no-store` on outage.
+  testnet `/api/status` and `/api/entropy`, actively cross-checks `/api/entropy` against `/api/status` (`partial: true`
+  on mismatch), labels `provenanceLevel` honestly (`simulated-only` when hardware count is zero), strips internal
+  loopback `peers`, enforces SSRF origin/port/path/DNS validation, `5 s` abort timeout, incremental streaming `64 KiB`
+  cap, non-2xx stream cancellation, `redirect: 'error'`, in-instance TTL caching & in-flight coalescing keyed by
+  upstream origin (blocking cache-busting DoS), clean header-only `HEAD` responses, and fail-safe `503 no-store`
+  degradation on outage.
 - **Mainnet gate (ADR-007 preserved):** `ExposureOracle` is strictly `testnet` readiness today. Mainnet deployment
   requires an external smart-contract audit, PQ STARK upgrade evaluation, and explicit founder `"MAINNET GO-LIVE APPROVED"`.
 

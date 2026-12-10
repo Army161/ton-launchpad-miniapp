@@ -36,7 +36,9 @@ const MAX_FUTURE_SKEW: Int = 300;
 // Supports up to 2^32 (~4.29B) leaves per epoch while bounding getter gas.
 const MAX_MERKLE_DEPTH: Int = 32;
 
-// Explicit integer bounds for safe fail-closed getter input validation.
+// Explicit integer bounds for safe init & fail-closed getter input validation.
+const MIN_INT32: Int = -2147483648;
+const MAX_INT32: Int = 2147483647;
 const MAX_UINT256: Int = 0xffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff;
 const MAX_UINT64: Int = 0xffffffffffffffff;
 
@@ -234,7 +236,9 @@ contract ExposureOracle {
         maxAge: Int,
         initialSigners: map<Int as uint8, Int as uint256>,
     ) {
-        require(networkId != 0, "Invalid networkId");
+        require(networkId != 0 && networkId >= MIN_INT32 && networkId <= MAX_INT32, "Invalid networkId");
+        let guardianStd: StdAddress = parseStdAddress(guardian.asSlice());
+        require(guardianStd.address != 0, "Invalid guardian");
         require(threshold >= MIN_THRESHOLD, "Threshold must be at least 2");
         require(signerCount >= threshold, "Signer count below threshold");
         require(signerCount <= MAX_SIGNERS, "Too many signers");
@@ -282,6 +286,7 @@ contract ExposureOracle {
         let ctx: Context = context();
         require(!self.paused, "Oracle is paused");
         require(ctx.value >= UPDATE_MIN_GAS, "Insufficient gas");
+        require(msg.attestationRoot != 0, "Invalid attestationRoot");
         require(msg.issuedAt > 0, "Invalid issuedAt");
 
         let currentTime: Int = now();

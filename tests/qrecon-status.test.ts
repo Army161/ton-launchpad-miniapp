@@ -2,14 +2,16 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import handler, {
   DEFAULT_QRECON_API_URL,
+  FULL_CACHE_MS,
   MAX_UPSTREAM_BYTES,
   parseQreconEntropy,
   parseQreconStatus,
+  resetQreconStatusCache,
   resolveUpstreamBaseUrl,
   UPSTREAM_TIMEOUT_MS,
 } from '../api/qrecon-status';
 
-type Answer = { status: number; headers: Record<string, string>; body: unknown };
+type Answer = { status: number; headers: Record<string, string>; body: unknown; ended: boolean };
 
 const VALID_TIP = 'd5ac9995290a9f36685832645be2d1c4946903772a5fda56b5556e38f67054ac';
 const VALID_BEACON = 'd2e1a6a1f02bd1d5f2e7a65e411cbbf88b90437103712719427998bb1c1a7d3b';
@@ -51,8 +53,8 @@ const VALID_UPSTREAM_ENTROPY = {
   note: 'full node: no local entropy pool',
 };
 
-async function callHandler(method = 'GET'): Promise<Answer> {
-  const answer: Answer = { status: 200, headers: {}, body: undefined };
+async function callHandler(method = 'GET', url = '/api/qrecon-status'): Promise<Answer> {
+  const answer: Answer = { status: 200, headers: {}, body: undefined, ended: false };
   const res = {
     setHeader(name: string, value: string) {
       answer.headers[name.toLowerCase()] = value;
@@ -64,10 +66,15 @@ async function callHandler(method = 'GET'): Promise<Answer> {
     },
     json(body: unknown) {
       answer.body = body;
+      answer.ended = true;
+      return res;
+    },
+    end() {
+      answer.ended = true;
       return res;
     },
   };
-  await handler({ method } as unknown as VercelRequest, res as unknown as VercelResponse);
+  await handler({ method, url } as unknown as VercelRequest, res as unknown as VercelResponse);
   return answer;
 }
 
@@ -81,6 +88,7 @@ const origQreconUrl = process.env.QRECON_API_URL;
 
 beforeEach(() => {
   delete process.env.QRECON_API_URL;
+  resetQreconStatusCache();
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
 });
@@ -99,14 +107,17 @@ describe('resolveUpstreamBaseUrl (SSRF guard)', () => {
     expect(resolveUpstreamBaseUrl('   ')).toBe(DEFAULT_QRECON_API_URL);
   });
 
-  it('accepts a clean public HTTPS origin', () => {
+  it('accepts a clean public HTTPS origin (including default :443)', () => {
     expect(resolveUpstreamBaseUrl('https://explorer.qrecon.org/')).toBe('https://explorer.qrecon.org');
+    expect(resolveUpstreamBaseUrl('https://explorer.qrecon.org:443/')).toBe('https://explorer.qrecon.org');
   });
 
-  it('rejects HTTP, credentials, query/hash, IP literals, loopback, and local/internal domains', () => {
+  it('rejects HTTP, credentials, non-default ports, non-root paths, query/hash, IP literals, invalid labels, and internal domains', () => {
     const bad = [
       'http://fpsx6h4ncm6q.ample.run',
       'https://user:pass@explorer.qrecon.org',
+      'https://explorer.qrecon.org:8443',
+      'https://explorer.qrecon.org/v2/prefix',
       'https://explorer.qrecon.org/?foo=1',
       'https://explorer.qrecon.org/#frag',
       'https://127.0.0.1',
@@ -115,8 +126,14 @@ describe('resolveUpstreamBaseUrl (SSRF guard)', () => {
       'https://[::1]',
       'https://localhost',
       'https://node.local',
+      'https://node.localdomain',
       'https://metadata.google.internal',
+      'https://router.home.arpa',
+      'https://1.0.0.127.in-addr.arpa',
       'https://bad..example.com',
+      'https://bad_host.example.com',
+      'https://-bad.example.com',
+      'https://node.123',
       'not-a-url',
     ];
     for (const url of bad) {
@@ -206,19 +223,28 @@ describe('GET /api/qrecon-status', () => {
     expect(JSON.stringify(answer.body)).not.toContain('peers');
   });
 
-  it('degrades partially with shorter cache when /api/entropy fails while /api/status succeeds', async () => {
+  it('degrades partially with shorter cache and cancels non-2xx bodies when /api/entropy fails while /api/status succeeds', async () => {
+    let errorBodyCancelled = false;
     vi.stubGlobal(
       'fetch',
-      vi.fn((url: string) =>
-        url.endsWith('/api/status')
-          ? Promise.resolve(jsonResponse(VALID_UPSTREAM_STATUS))
-          : Promise.resolve(new Response('upstream error', { status: 502 })),
-      ),
+      vi.fn((url: string) => {
+        if (url.endsWith('/api/status')) return Promise.resolve(jsonResponse(VALID_UPSTREAM_STATUS));
+        const errStream = new ReadableStream<Uint8Array>({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('upstream error'));
+          },
+          cancel() {
+            errorBodyCancelled = true;
+          },
+        });
+        return Promise.resolve(new Response(errStream, { status: 502 }));
+      }),
     );
 
     const answer = await callHandler('GET');
     expect(answer.status).toBe(200);
     expect(answer.headers['cache-control']).toBe('s-maxage=5, stale-while-revalidate=15');
+    expect(errorBodyCancelled).toBe(true);
     expect(answer.body).toMatchObject({
       ok: true,
       degraded: false,
@@ -229,6 +255,130 @@ describe('GET /api/qrecon-status', () => {
         crossChecked: false,
       },
     });
+  });
+
+  it('flags crossChecked=false and partial=true when /api/status and /api/entropy disagree', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => {
+        if (url.endsWith('/api/status')) return Promise.resolve(jsonResponse(VALID_UPSTREAM_STATUS));
+        return Promise.resolve(
+          jsonResponse({
+            chain: {
+              epoch_blocks: 118,
+              epoch_length: 100,
+              hardware_seeded_epochs: 0,
+              simulated_epochs: 118,
+            },
+          }),
+        );
+      }),
+    );
+
+    const answer = await callHandler('GET');
+    expect(answer.status).toBe(200);
+    expect(answer.headers['cache-control']).toBe('s-maxage=5, stale-while-revalidate=15');
+    expect(answer.body).toMatchObject({
+      ok: true,
+      degraded: false,
+      partial: true,
+      entropy: {
+        epochBlocks: 118,
+        hardwareSeededEpochs: 24,
+        simulatedEpochs: 94,
+        crossChecked: false,
+      },
+    });
+  });
+
+  it('labels provenanceLevel as simulated-only when hardwareSeededEpochs is zero', async () => {
+    const simCounts = {
+      epoch_blocks: 10,
+      epoch_length: 100,
+      hardware_seeded_epochs: 0,
+      simulated_epochs: 10,
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('/api/status')
+          ? Promise.resolve(jsonResponse({ ...VALID_UPSTREAM_STATUS, quantum: simCounts }))
+          : Promise.resolve(jsonResponse({ chain: simCounts })),
+      ),
+    );
+
+    const answer = await callHandler('GET');
+    expect(answer.status).toBe(200);
+    expect(answer.body).toMatchObject({
+      ok: true,
+      partial: false,
+      entropy: {
+        hardwareSeededEpochs: 0,
+        simulatedEpochs: 10,
+        hardwareShareBps: 0,
+        provenanceLevel: 'simulated-only',
+        crossChecked: true,
+      },
+    });
+  });
+
+  it('coalesces concurrent fetches and caches validated responses across cache-busting query strings without caching 503s', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const fetchMock = vi.fn((url: string) =>
+      url.endsWith('/api/status')
+        ? Promise.resolve(jsonResponse(VALID_UPSTREAM_STATUS))
+        : Promise.resolve(jsonResponse(VALID_UPSTREAM_ENTROPY)),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 5 concurrent cache-busting requests share 1 upstream fetch pair (2 total fetch calls).
+    const concurrent = await Promise.all(
+      [1, 2, 3, 4, 5].map((i) => callHandler('GET', `/api/qrecon-status?bust=${i}`)),
+    );
+    expect(concurrent.every((a) => a.status === 200)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Follow-up cache-busting request within FULL_CACHE_MS hits the in-instance cache.
+    const cached = await callHandler('GET', '/api/qrecon-status?bust=6');
+    expect(cached.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Once TTL expires, upstream is queried again — and a 503 failure is never cached.
+    vi.advanceTimersByTime(FULL_CACHE_MS + 1);
+    const failFetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+    vi.stubGlobal('fetch', failFetch);
+    const failed1 = await callHandler('GET', '/api/qrecon-status?bust=7');
+    const failed2 = await callHandler('GET', '/api/qrecon-status?bust=8');
+    expect(failed1.status).toBe(503);
+    expect(failed2.status).toBe(503);
+    expect(failFetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('serves HEAD requests with headers and no body on both 200 and 503', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url.endsWith('/api/status')
+          ? Promise.resolve(jsonResponse(VALID_UPSTREAM_STATUS))
+          : Promise.resolve(jsonResponse(VALID_UPSTREAM_ENTROPY)),
+      ),
+    );
+    const okHead = await callHandler('HEAD');
+    expect(okHead.status).toBe(200);
+    expect(okHead.ended).toBe(true);
+    expect(okHead.body).toBeUndefined();
+    expect(okHead.headers['x-qrecon-chain-id']).toBe('qrecon-public-testnet-1');
+    expect(okHead.headers['x-qrecon-tip-height']).toBe('11785');
+    expect(okHead.headers['cache-control']).toBe('s-maxage=15, stale-while-revalidate=30');
+
+    resetQreconStatusCache();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new TypeError('offline'))));
+    const errHead = await callHandler('HEAD');
+    expect(errHead.status).toBe(503);
+    expect(errHead.ended).toBe(true);
+    expect(errHead.body).toBeUndefined();
+    expect(errHead.headers['cache-control']).toBe('no-store');
+    expect(errHead.headers['retry-after']).toBe('5');
   });
 
   it('rejects non-GET/HEAD methods with 405 and no-store', async () => {
