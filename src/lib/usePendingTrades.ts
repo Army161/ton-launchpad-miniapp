@@ -65,6 +65,13 @@ export function usePendingTrades(
     memOnly.current.delete(id);
     removePendingTrade(id);
     setPending((p) => p.filter((t) => t.id !== id));
+    // A dismissed trade can still land later: read the balance now, so the next trade does not start from a stale one.
+    const view = active.current;
+    if (view) {
+      void fetchLaunchpadToken(view.token, view.holder).then((l) => {
+        if (l.status === 'ok' && active.current?.gen === view.gen) onFresh.current?.(l);
+      });
+    }
   }, []);
 
   const watch = useCallback(
