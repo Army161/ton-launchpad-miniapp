@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BrandHero } from '../components/Brand';
+import { ConnectButton } from '../components/ConnectButton';
 import { TokenAvatar } from '../components/TokenAvatar';
 import { launchpadToToken, registerLiveTokens } from '../data/tokens';
 import { spotPriceTon } from '../lib/contracts';
@@ -48,7 +49,12 @@ export function Explore() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <BrandHero title="Explore" subtitle="Search every token launched here, by name, ticker or address." />
+      <BrandHero
+        title="Explore"
+        accent="Tokens"
+        aside={<ConnectButton compact />}
+        subtitle="Search every token launched here, by name, ticker or address."
+      />
 
       <label className="field-label" htmlFor="explore-search">
         Search
@@ -67,7 +73,7 @@ export function Explore() {
       <div className={styles.controls}>
         <label className={`field-label ${styles.control}`}>
           Show
-          <select className="input" value={status} onChange={(e) => setStatus(e.target.value as ExploreStatus)}>
+          <select className={`input ${styles.select}`} value={status} onChange={(e) => setStatus(e.target.value as ExploreStatus)}>
             <option value="all">All tokens</option>
             <option value="curve">On the curve</option>
             <option value="graduated">Graduated</option>
@@ -75,7 +81,7 @@ export function Explore() {
         </label>
         <label className={`field-label ${styles.control}`}>
           Sort by
-          <select className="input" value={sort} onChange={(e) => setSort(e.target.value as ExploreSort)}>
+          <select className={`input ${styles.select}`} value={sort} onChange={(e) => setSort(e.target.value as ExploreSort)}>
             <option value="newest">Newest</option>
             <option value="progress">Closest to graduation</option>
             <option value="raised">Most TON raised</option>
