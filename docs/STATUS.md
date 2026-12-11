@@ -9,7 +9,7 @@ Telegram (open the app, connect a wallet, launch and trade a token). Image uploa
 2026-11-19 13:54 UTC. The free AI image generator (ADR-012) is built and proven on a preview; it is not in production
 until its pull request is merged on the founder's ask.
 
-## Release candidate 2026-12-11 (not merged)
+## Public trading release 2026-12-11 (merged as 011e88e, live in production)
 
 Branch `claude/project-thread-4jupnn` folds together the fixes needed before public trading:
 
@@ -91,6 +91,7 @@ Live check 2026-12-11 18:26 UTC (production deploy of 11da46b): `/api/health` ok
 | Independent contract audit | P1 before real volume | SECURITY #12 |
 | Prove on-chain STON.fi graduation on testnet | P0 | ADR-009 built and sandbox-tested; needs a real pool with LP at the zero address |
 | Mini app visual redesign (founder mockups, 2026-11-23) | P2 | paint only, full bandanna (the founder's choice over the earlier mix): torn bandanna cloth in the top corners, graffiti headings, spray-paint buttons with drips and the paisley wall on every screen (Home, Token, Create, Buy, Sell, My Tokens, Profile, Explore), Home tokens in a two-column grid; prices, amounts and form text stay in the plain font. No logic, API or contract change. Mockup features the app does not have (search, filters, watchlist, candle chart) are deliberately not built, and the earlier non-working Watchlist button is removed; mascot art waits on the founder's choice. Waits on the founder's review of the preview and his go to merge |
+| Explore page (2026-12-11) | P2 | the bottom-bar Explore tab was a "coming in a later build" placeholder; it now lists every launchpad token with search (name, $TICKER or address), a filter (all, on the curve, graduated) and a sort (newest, closest to graduation, most TON raised, most trades), reusing the Home list rows. App only, no API or contract change. Open as a pull request; merge waits on the founder's go |
 | Referral links (`startapp=r_<address>`, 50 of the 64 allowed characters) | P1 | built on branch `claude/project-thread-y59wip`, not merged: the app reads `start_param`, `tgWebAppStartParam` or `?ref=`, keeps the first referrer for 30 days (never the buyer's own wallet) and names it on every buy; Profile shows the user's invite link. No API mapping needed, the address fits in the link |
 | Trade confirmation per trade (SECURITY #40) | P0 | built on the same branch, not merged: confirmed by the holder's own jetton balance (the trade's query id is stored but not matched), pending trades survive reloads; residual in SECURITY #40 |
 | Atomic image quotas (SECURITY #43) | P1 | open; design in the remediation report |

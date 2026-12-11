@@ -1,0 +1,23 @@
+.page {
+  gap: 14px;
+}
+
+.search {
+  margin-top: 0;
+}
+
+.controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.control {
+  display: flex;
+  flex-direction: column;
+}
+
+.count {
+  font-size: 12px;
+  color: var(--text-muted);
+}

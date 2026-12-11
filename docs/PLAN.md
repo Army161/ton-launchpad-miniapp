@@ -82,5 +82,5 @@ See fee mechanics section below.
 
 ## V1.1 candidates
 
-- Explore page (search/filter), indexer or DB for token history beyond recent factory transactions
+- Indexer or DB for token history beyond recent factory transactions (the Explore page, search and filter, was built 2026-12-11)
 - Upload rate limit, code-splitting, independent audit

@@ -18,7 +18,7 @@
 | Creator Studio | `/create` | Built |
 | Token detail | `/token/:id` | Built |
 | Buy / Sell | `/buy/:id`, `/sell/:id` | Built — live quotes, 1% slippage, signing → confirming → done |
-| Explore | `/explore` | Placeholder (V1.1) |
+| Explore | `/explore` | Built (2026-12-11): search by name, ticker or address; show all, on the curve or graduated; sort by newest, closest to graduation, most TON raised or most trades |
 | My Tokens | `/my-tokens` | Built — wallet jettons via TonAPI |
 | Profile | `/profile` | Built — Telegram profile and wallet |
 

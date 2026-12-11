@@ -262,7 +262,7 @@ export function Home() {
 }
 
 /** The token's real bonding-curve progress as a painted bar. */
-function MiniCurve({ progress }: { progress: number }) {
+export function MiniCurve({ progress }: { progress: number }) {
   const pct = Math.min(100, Math.max(0, progress));
   return (
     <div className={styles.mini} aria-label={`Bonding curve ${pct.toFixed(0)}% complete`}>
