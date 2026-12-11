@@ -9,6 +9,19 @@ Telegram (open the app, connect a wallet, launch and trade a token). Image uploa
 2026-11-19 13:54 UTC. The free AI image generator (ADR-012) is built and proven on a preview; it is not in production
 until its pull request is merged on the founder's ask.
 
+## Release candidate 2026-12-11 (not merged)
+
+Branch `claude/project-thread-4jupnn` folds together the fixes needed before public trading:
+
+- PR #24: per-trade confirmation by holder balance (SECURITY #40), pending trades kept 24 h, invite links `r_<address>`, creator-link warning, referral dust note.
+- PR #18: dependency security updates.
+- New: "Open the STON.fi pool" button on the token page for graduated live-factory tokens (sends the permissionless `Migrate`, 0.1 TON).
+- Terms page now states the 60 / 20 / 20 split for buys made through an invite link.
+
+Merging into `clawdbot-permanent` deploys production and needs the founder's go. The button is unproven on mainnet (no live-factory token has graduated yet); the `Migrate` path itself passed the mainnet-fork rehearsal on 2026-11-14.
+
+Live check 2026-12-11 18:26 UTC (production deploy of 11da46b): `/api/health` ok on mainnet with factory, Telegram auth, image upload and image generation configured; `/api/tokens` lists TEST1 (supply 0, 3 trades, not graduated); manifest, /terms and icon load; no runtime errors in 7 days.
+
 ## Gates
 
 | Gate | Status | Evidence |
