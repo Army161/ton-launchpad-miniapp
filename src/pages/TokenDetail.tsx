@@ -1,3 +1,4 @@
+import { useState, type CSSProperties } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { BondingCurve } from '../components/BondingCurve';
 import { TokenAvatar } from '../components/TokenAvatar';
@@ -24,6 +25,8 @@ export function TokenDetail() {
   const location = useLocation();
   const launched = (location.state as { launched?: boolean } | null)?.launched === true;
   const { token, status, live, checking, retry } = useToken(id, undefined, { retryNotFound: launched });
+  // A creator link the user tapped, waiting for them to confirm leaving the app.
+  const [leaving, setLeaving] = useState<string | null>(null);
 
   if (status === 'loading') {
     return (
@@ -42,6 +45,8 @@ export function TokenDetail() {
   const tonviewerUrl = explorerUrl(token.id);
   const dexscreenerUrl = `https://dexscreener.com/ton/${token.id}`;
   const stonfiUrl = `https://app.ston.fi/swap?ft=${token.id}&tt=TON`;
+  // A launchpad token's STON.fi pool exists only once it is opened (migrated); before that any pool is a look-alike.
+  const poolOpen = token.source !== 'launchpad' || !!token.migrated;
 
   return (
     <div className={`page page--no-nav ${styles.page}`}>
@@ -127,7 +132,7 @@ export function TokenDetail() {
           <a href={dexscreenerUrl} target="_blank" rel="noopener noreferrer" className={styles.linkPill}>
             DexScreener <IconExternal size={14} />
           </a>
-          {token.graduated && (
+          {token.graduated && poolOpen && (
             <a href={stonfiUrl} target="_blank" rel="noopener noreferrer" className={styles.linkPill}>
               STON.fi Swap <IconExternal size={14} />
             </a>
@@ -140,13 +145,29 @@ export function TokenDetail() {
           <h2 className="section-title">Links</h2>
           <div className={styles.links}>
             {token.links.map(({ key, url }) => (
-              <a key={key} href={url} target="_blank" rel="noopener noreferrer nofollow ugc" className={styles.linkPill}>
+              // A button, not a link: middle-click or "open in new tab" must not skip the notice (SECURITY #42).
+              <button key={key} type="button" className={styles.linkPill} onClick={() => setLeaving(url)}>
                 {LINK_LABELS[key].label} <IconExternal size={14} />
-              </a>
+              </button>
             ))}
           </div>
           <span className={styles.linksNote}>Links are added by the creator and are not checked by TON Launchpad.</span>
         </section>
+      )}
+
+      {leaving && (
+        <div role="dialog" aria-modal="true" aria-label="Leaving TON Launchpad" style={LEAVE_OVERLAY} onClick={() => setLeaving(null)}>
+          <div style={LEAVE_BOX} onClick={(e) => e.stopPropagation()}>
+            <strong>You are leaving TON Launchpad</strong>
+            <p className="muted" style={{ margin: '8px 0' }}>This link was added by the token's creator and is not checked by us. Never enter your recovery phrase or connect your wallet on a site you don't trust.</p>
+            <p style={{ wordBreak: 'break-all', margin: '8px 0' }}><strong>{linkHost(leaving)}</strong></p>
+            <p className="muted" style={{ wordBreak: 'break-all', fontSize: 12, margin: '0 0 12px' }}>{leaving}</p>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="btn-secondary" onClick={() => setLeaving(null)}>Cancel</button>
+              <button type="button" className="btn-primary" onClick={() => { openExternal(leaving); setLeaving(null); }}>Open link</button>
+            </div>
+          </div>
+        </div>
       )}
 
       <div className={styles.actions}>
@@ -161,13 +182,42 @@ export function TokenDetail() {
               Sell ${token.ticker}
             </Link>
           </>
-        ) : (
+        ) : poolOpen ? (
           <a href={stonfiUrl} target="_blank" rel="noopener noreferrer" className={`btn-primary ${styles.actionBtn}`}>
             <IconWallet size={18} />
             {token.source === 'launchpad' && token.graduated ? 'Graduated · trade on STON.fi' : 'Trade on STON.fi'}
           </a>
+        ) : (
+          <p className="muted" role="status">Graduated. The STON.fi pool is not open yet. Don't buy look-alike pools — wait until it opens here.</p>
         )}
       </div>
     </div>
   );
+}
+
+const LEAVE_OVERLAY: CSSProperties = {
+  position: 'fixed',
+  inset: 0,
+  background: 'rgba(0,0,0,0.7)',
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'center',
+  padding: 16,
+  zIndex: 1000,
+};
+const LEAVE_BOX: CSSProperties = { background: '#0B1220', border: '1px solid #1E2A3D', borderRadius: 16, padding: 20, maxWidth: 420, width: '100%' };
+
+function linkHost(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/** Telegram opens external links in the system browser; elsewhere a new tab without access back to this page. */
+function openExternal(url: string): void {
+  const tg = window.Telegram?.WebApp;
+  if (tg?.openLink) tg.openLink(url);
+  else window.open(url, '_blank', 'noopener,noreferrer');
 }
