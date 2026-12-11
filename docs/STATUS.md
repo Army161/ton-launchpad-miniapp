@@ -17,6 +17,7 @@ Branch `claude/project-thread-4jupnn` folds together the fixes needed before pub
 - PR #18: dependency security updates.
 - New: "Open the STON.fi pool" button on the token page for graduated live-factory tokens (sends the permissionless `Migrate`, 0.1 TON).
 - Terms page now states the 60 / 20 / 20 split for buys made through an invite link.
+- Review fixes (85fd41b): pending trades stay in sync across pages and tabs and the balance is re-read when one confirms, is dismissed or leaves; the pool button reports "pool creation sent", not "pool opened" (reserve check still open, SECURITY #41); the creator-link dialog takes keyboard focus and closes on Escape; terms state the 0.0005 TON minimum invite payout. Checks: GitHub Actions on 85fd41b (local runs are blocked in the cloud sandbox).
 
 Merging into `clawdbot-permanent` deploys production and needs the founder's go. The button is unproven on mainnet (no live-factory token has graduated yet); the `Migrate` path itself passed the mainnet-fork rehearsal on 2026-11-14.
 
