@@ -41,7 +41,7 @@ export function Sell() {
     showToast(`Sold ${formatTokens(sold)} ${l.token.symbol || 'tokens'}. Your TON payout (about ${formatTon(BigInt(t.tonAmount))} TON) is on its way.`);
     setAmount('');
     apply(l);
-  });
+  }, apply);
 
   const tokensIn = parseAmount(amount);
   const held = balance ?? 0n;

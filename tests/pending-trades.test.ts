@@ -4,6 +4,7 @@ import {
   belongsToView,
   listPendingTrades,
   newQueryId,
+  PENDING_EVENT,
   PENDING_KEY,
   removePendingTrade,
   tradeConfirmed,
@@ -148,5 +149,36 @@ describe('belongsToView', () => {
 
   it('rejects it once the page is gone', () => {
     expect(belongsToView(t, null)).toBe(false);
+  });
+});
+
+describe('pending trade change event', () => {
+  let events: number;
+  const count = () => void events++;
+  beforeEach(() => {
+    events = 0;
+    const target = new EventTarget();
+    target.addEventListener(PENDING_EVENT, count);
+    (globalThis as Record<string, unknown>).window = target;
+  });
+  afterEach(() => {
+    delete (globalThis as Record<string, unknown>).window;
+  });
+
+  it('fires PENDING_EVENT on window after a trade is saved and after it is removed', () => {
+    addPendingTrade(trade());
+    expect(events).toBe(1);
+    removePendingTrade('w:1');
+    expect(events).toBe(2);
+  });
+
+  it('fires nothing when storage refuses the write', () => {
+    const boom = () => {
+      throw new Error('denied');
+    };
+    (globalThis as Record<string, unknown>).localStorage = { getItem: () => null, setItem: boom, removeItem: boom };
+    expect(addPendingTrade(trade())).toBe(false);
+    removePendingTrade('w:1');
+    expect(events).toBe(0);
   });
 });

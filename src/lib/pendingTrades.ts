@@ -24,6 +24,11 @@ export type PendingTrade = {
 
 export const PENDING_KEY = 'lp_pending_trades_v1';
 export const PENDING_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+/**
+ * Fired on `window` after a trade is saved or removed, so views already mounted in this tab re-read storage (other tabs
+ * get the browser's own `storage` event).
+ */
+export const PENDING_EVENT = 'lp-pending-trades';
 
 const isNano = (v: unknown): v is string => typeof v === 'string' && /^\d+$/.test(v);
 
@@ -60,10 +65,11 @@ function readAll(): PendingTrade[] {
 function writeAll(trades: PendingTrade[]): boolean {
   try {
     localStorage.setItem(PENDING_KEY, JSON.stringify(trades));
-    return true;
   } catch {
     return false;
   }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(PENDING_EVENT));
+  return true;
 }
 
 /** A random non-zero 64-bit query id, so each trade can be told apart from the holder's other transfers. */

@@ -39,7 +39,7 @@ export function Buy() {
     const got = l.balance !== null ? l.balance - BigInt(t.startBalance) : BigInt(t.amount);
     showToast(`Bought ~${formatTokens(got)} ${l.token.symbol || 'tokens'}`);
     apply(l);
-  });
+  }, apply);
 
   const tonIn = parseAmount(amount);
   // ADR-008: the referrer from the link that opened the app, never the buyer.

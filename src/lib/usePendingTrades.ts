@@ -4,6 +4,8 @@ import {
   addPendingTrade,
   belongsToView,
   listPendingTrades,
+  PENDING_EVENT,
+  PENDING_KEY,
   PENDING_MAX_AGE_MS,
   removePendingTrade,
   tradeConfirmed,
@@ -24,7 +26,10 @@ export const SELL_SETTLE_MS = 30_000;
 /**
  * Pending trades (buys and sells) for this token and holder: loaded from storage on mount, watched against the holder's
  * own balance until confirmed or dismissed. Balance-based confirmation breaks when a buy and a sell are both in flight,
- * so callers block any new trade while `pending` is non-empty. A sell needs the balance drop to hold for SELL_SETTLE_MS: the wallet lowers its
+ * so callers block any new trade while `pending` is non-empty. Trades saved or removed elsewhere (another view in this
+ * tab, another tab) are picked up through PENDING_EVENT and the `storage` event, so every mounted view blocks. When a
+ * trade leaves without this view confirming it (another tab confirmed it, or it was dismissed or expired), the balance
+ * is read again and handed to `onRefresh` before `pending` drops it, so the next trade starts from a fresh balance. A sell needs the balance drop to hold for SELL_SETTLE_MS: the wallet lowers its
  * balance when the burn runs, and a sell the curve rejects bounces and the wallet gives the balance back
  * (jetton_wallet.tact, bounced<JettonBurnNotification>), so one low reading is not yet a sale.
  */
@@ -32,6 +37,7 @@ export function usePendingTrades(
   token: string,
   holder: string | null,
   onConfirmed: (t: PendingTrade, l: Lookup) => void,
+  onRefresh?: (l: Lookup) => void,
 ) {
   const [pending, setPending] = useState<PendingTrade[]>([]);
   // Re-render now and then while a trade is pending, so the notice turns into the stale one with a Dismiss on time.
@@ -51,6 +57,8 @@ export function usePendingTrades(
   const active = useRef<{ token: string; holder: string; gen: number } | null>(null);
   const onDone = useRef(onConfirmed);
   onDone.current = onConfirmed;
+  const onFresh = useRef(onRefresh);
+  onFresh.current = onRefresh;
 
   const dismiss = useCallback((id: string) => {
     dismissed.current.add(id);
@@ -61,7 +69,7 @@ export function usePendingTrades(
 
   const watch = useCallback(
     (t: PendingTrade, gen: number) => {
-      if (watching.current.has(t.id)) return;
+      if (watching.current.has(t.id) || dismissed.current.has(t.id)) return;
       watching.current.add(t.id);
       setPending((p) => [...p.filter((x) => x.id !== t.id), t]);
       const settle = t.kind === 'sell' ? SELL_SETTLE_MS : 0;
@@ -92,7 +100,14 @@ export function usePendingTrades(
         if (done && !stillPending()) done = null;
         memOnly.current.delete(t.id);
         if (!done) {
-          // Gone from storage (another tab confirmed it), dismissed, or expired. Drop it from state too.
+          // Gone from storage (another tab confirmed it), dismissed, or expired. The balance may have moved without this
+          // view seeing it, and a stale one would become the next trade's startBalance, so read it again first; the trade
+          // stays in `pending` (Confirm disabled) until the read ends. No toast: this view did not see it land. If every
+          // read fails for the whole wait, drop it anyway rather than block trading for good; Buy and Sell refuse to
+          // send while the balance is unknown (null).
+          const fresh = await waitForToken(token, () => true, holder);
+          if (generation.current !== gen) return;
+          if (fresh) onFresh.current?.(fresh);
           setPending((p) => p.filter((x) => x.id !== t.id));
           return;
         }
@@ -109,10 +124,26 @@ export function usePendingTrades(
     active.current = holder ? { token, holder, gen } : null;
     watching.current.clear();
     setPending([]);
-    if (holder) for (const t of listPendingTrades({ token, holder })) watch(t, gen);
+    if (!holder) {
+      return () => {
+        generation.current++;
+      };
+    }
+    // Re-read on load and whenever storage changes; watch() skips trades already watched or dismissed.
+    const load = () => {
+      for (const t of listPendingTrades({ token, holder })) watch(t, gen);
+    };
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === PENDING_KEY || e.key === null) load();
+    };
+    load();
+    window.addEventListener(PENDING_EVENT, load);
+    window.addEventListener('storage', onStorage);
     return () => {
       generation.current++;
       active.current = null;
+      window.removeEventListener(PENDING_EVENT, load);
+      window.removeEventListener('storage', onStorage);
     };
   }, [token, holder, watch]);
 
