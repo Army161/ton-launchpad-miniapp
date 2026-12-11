@@ -7,6 +7,7 @@ import { CONFIG } from './config';
 // generated wrappers, so drift in opcodes or layouts fails CI.
 export const OP_CREATE_TOKEN = 0x4c500001;
 export const OP_BUY = 0x4c500003;
+export const OP_MIGRATE = 0x4c500004;
 export const OP_JETTON_BURN = 0x595f07bc;
 export const SELL_PAYLOAD_OP = 0x53454c4c;
 
@@ -25,6 +26,11 @@ export const MAX_INITIAL_BUY = toNano('100');
 export const CREATE_GAS = toNano('0.15');
 export const BUY_GAS = toNano('0.1');
 export const SELL_VALUE = toNano('0.1');
+/**
+ * Attached to Migrate, which opens a graduated token's STON.fi pool. Permissionless: anyone may send it. The contract
+ * needs at least 0.05 TON and returns the unused part.
+ */
+export const MIGRATE_VALUE = toNano('0.1');
 
 /** Default slippage tolerance for quotes: 1%. */
 export const DEFAULT_SLIPPAGE_BPS = 100n;
@@ -82,6 +88,11 @@ export function buildBuyBody(tonAmount: bigint, minTokensOut: bigint, queryId = 
     .storeCoins(minTokensOut)
     .storeAddress(referrer)
     .endCell();
+}
+
+/** Moves a graduated token's TON reserve and remaining supply into its STON.fi pool (LP burned). Permissionless. */
+export function buildMigrateBody(queryId = 0n): Cell {
+  return beginCell().storeUint(OP_MIGRATE, 32).storeUint(queryId, 64).endCell();
 }
 
 /** Sell = burn from the holder's own jetton wallet with a SELL payload. */

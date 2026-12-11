@@ -17,6 +17,8 @@ export const CONFIG = {
   tradeFeePercent: 2,
   creatorFeeShare: 60,
   platformFeeShare: 40,
+  /** ADR-008: on a buy that names a referrer, the platform share splits 20 platform / 20 referrer. */
+  referrerFeeShare: 20,
 } as const;
 
 export function isConfigured(): boolean {
