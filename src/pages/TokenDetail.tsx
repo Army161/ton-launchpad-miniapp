@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
+import { Address } from '@ton/core';
 import { BondingCurve } from '../components/BondingCurve';
 import { TokenAvatar } from '../components/TokenAvatar';
 import { TokenUnavailable } from '../components/TokenUnavailable';
@@ -13,9 +14,13 @@ import {
   IconTrend,
   IconWallet,
 } from '../components/Icons';
-import { useToken } from '../data/tokens';
-import { CONFIG, explorerUrl } from '../lib/config';
+import { useToast } from '../context/ToastContext';
+import { useWallet } from '../context/WalletContext';
+import { useToken, type Token } from '../data/tokens';
+import { buildMigrateBody, MIGRATE_VALUE } from '../lib/contracts';
+import { CONFIG, explorerUrl, friendlyAddress } from '../lib/config';
 import { formatTonPrice, formatUsdPrice } from '../lib/format';
+import { waitForToken } from '../lib/launchpadApi';
 import { LINK_LABELS } from '../lib/metadata';
 import styles from './TokenDetail.module.css';
 
@@ -24,7 +29,7 @@ export function TokenDetail() {
   // Create sends a launch here before it is confirmed: keep looking for the token for a while.
   const location = useLocation();
   const launched = (location.state as { launched?: boolean } | null)?.launched === true;
-  const { token, status, live, checking, retry } = useToken(id, undefined, { retryNotFound: launched });
+  const { token, status, live, checking, retry, apply } = useToken(id, undefined, { retryNotFound: launched });
   // A creator link the user tapped, waiting for them to confirm leaving the app.
   const [leaving, setLeaving] = useState<string | null>(null);
 
@@ -188,7 +193,7 @@ export function TokenDetail() {
             {token.source === 'launchpad' && token.graduated ? 'Graduated · trade on STON.fi' : 'Trade on STON.fi'}
           </a>
         ) : (
-          <p className="muted" role="status">Graduated. The STON.fi pool is not open yet. Don't buy look-alike pools — wait until it opens here.</p>
+          <FinishGraduation token={token} onDone={apply} />
         )}
       </div>
     </div>
@@ -220,4 +225,63 @@ function openExternal(url: string): void {
   const tg = window.Telegram?.WebApp;
   if (tg?.openLink) tg.openLink(url);
   else window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * The live factory's tokens stop at "graduated": the pool opens only when someone sends Migrate. Anyone can, from any
+ * wallet; the contract pays the DEX gas from the reserve and returns the unused TON. Until then any STON.fi pool for the
+ * token is a look-alike (SECURITY #41), so this replaces the STON.fi link.
+ */
+function FinishGraduation({
+  token,
+  onDone,
+}: {
+  token: Token;
+  onDone: (l: NonNullable<Awaited<ReturnType<typeof waitForToken>>>) => void;
+}) {
+  const { connected, connect, sendTransaction } = useWallet();
+  const { showToast } = useToast();
+  const [phase, setPhase] = useState<'idle' | 'signing' | 'confirming'>('idle');
+
+  async function send() {
+    if (!connected) {
+      connect();
+      return;
+    }
+    setPhase('signing');
+    try {
+      await sendTransaction({
+        to: friendlyAddress(Address.parse(token.id)),
+        amount: MIGRATE_VALUE.toString(),
+        payload: buildMigrateBody().toBoc().toString('base64'),
+      });
+    } catch (err) {
+      setPhase('idle');
+      showToast(err instanceof Error && /reject|cancel/i.test(err.message) ? 'Transaction cancelled' : 'Wallet did not send the transaction');
+      return;
+    }
+    setPhase('confirming');
+    const done = await waitForToken(token.id, (l) => l.token.migrated);
+    setPhase('idle');
+    if (done) {
+      showToast('Pool opened. STON.fi can take a minute to show it.');
+      onDone(done);
+    } else {
+      showToast('Not confirmed yet. Check your wallet history before trying again.');
+    }
+  }
+
+  return (
+    <div className="card" role="status" style={{ display: 'grid', gap: 8 }}>
+      <strong>Graduated. One step left: open the STON.fi pool</strong>
+      <span className="muted" style={{ fontSize: 13 }}>
+        Anyone can do this. The contract moves the raised TON and the remaining supply into a STON.fi pool and burns the
+        LP. You only pay the network fee ({Number(MIGRATE_VALUE) / 1e9} TON, unused part refunded). Until the pool opens
+        here, any STON.fi pool for this token is a look-alike.
+      </span>
+      <button type="button" className="btn-primary" onClick={send} disabled={phase !== 'idle'}>
+        {phase === 'signing' ? 'Confirm in your wallet…' : phase === 'confirming' ? 'Waiting for confirmation…' : connected ? 'Open the STON.fi pool' : 'Connect wallet'}
+      </button>
+    </div>
+  );
 }

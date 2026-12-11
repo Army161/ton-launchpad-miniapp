@@ -2,17 +2,19 @@ import { Address, beginCell, toNano } from '@ton/core';
 import { describe, expect, it } from 'vitest';
 import { storeBuy, storeCreateToken } from '../src/contracts/LaunchpadFactory';
 import { JettonWallet, storeJettonBurn } from '../src/contracts/JettonWallet';
-import { LaunchpadJetton } from '../src/contracts/LaunchpadJetton';
+import { LaunchpadJetton, storeMigrate } from '../src/contracts/LaunchpadJetton';
 import { LaunchpadFactory } from '../src/contracts/LaunchpadFactory';
 import {
   buildBuyBody,
   buildCreateTokenBody,
+  buildMigrateBody,
   buildSellBody,
   canSendSell,
   computeJettonAddress,
   computeWalletAddress,
   feeSplit,
   formatUnits,
+  MIGRATE_VALUE,
   parseAmount,
   quoteBuy,
   quoteSell,
@@ -204,5 +206,18 @@ describe('metadata', () => {
 
   it('parseOnchainContent tolerates junk', () => {
     expect(parseOnchainContent(beginCell().storeUint(1, 8).endCell())).toBeNull();
+  });
+});
+
+describe('buildMigrateBody', () => {
+  it('encodes exactly like the generated Migrate wrapper', () => {
+    const abi = beginCell().store(storeMigrate({ $$type: 'Migrate', queryId: 42n })).endCell();
+    expect(buildMigrateBody(42n).hash().equals(abi.hash())).toBe(true);
+    const zero = beginCell().store(storeMigrate({ $$type: 'Migrate', queryId: 0n })).endCell();
+    expect(buildMigrateBody().hash().equals(zero.hash())).toBe(true);
+  });
+
+  it('attaches at least the 0.05 TON the contract requires', () => {
+    expect(MIGRATE_VALUE >= toNano('0.05')).toBe(true);
   });
 });
