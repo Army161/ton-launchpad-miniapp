@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Address } from '@ton/core';
 import { BondingCurve } from '../components/BondingCurve';
@@ -32,6 +32,19 @@ export function TokenDetail() {
   const { token, status, live, checking, retry, apply } = useToken(id, undefined, { retryNotFound: launched });
   // A creator link the user tapped, waiting for them to confirm leaving the app.
   const [leaving, setLeaving] = useState<string | null>(null);
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  // Keyboard safety for the dialog: focus moves in on open, Escape closes, focus returns on close.
+  useEffect(() => {
+    if (!leaving) return;
+    const before = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    cancelRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setLeaving(null); };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      before?.focus();
+    };
+  }, [leaving !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status === 'loading') {
     return (
@@ -168,7 +181,7 @@ export function TokenDetail() {
             <p style={{ wordBreak: 'break-all', margin: '8px 0' }}><strong>{linkHost(leaving)}</strong></p>
             <p className="muted" style={{ wordBreak: 'break-all', fontSize: 12, margin: '0 0 12px' }}>{leaving}</p>
             <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn-secondary" onClick={() => setLeaving(null)}>Cancel</button>
+              <button type="button" ref={cancelRef} className="btn-secondary" onClick={() => setLeaving(null)}>Cancel</button>
               <button type="button" className="btn-primary" onClick={() => { openExternal(leaving); setLeaving(null); }}>Open link</button>
             </div>
           </div>
@@ -264,7 +277,7 @@ function FinishGraduation({
     const done = await waitForToken(token.id, (l) => l.token.migrated);
     setPhase('idle');
     if (done) {
-      showToast('Pool opened. STON.fi can take a minute to show it.');
+      showToast('Pool creation sent. It can take a few minutes to show on STON.fi.');
       onDone(done);
     } else {
       showToast('Not confirmed yet. Check your wallet history before trying again.');
