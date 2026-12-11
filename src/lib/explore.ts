@@ -42,19 +42,35 @@ function matchesStatus(token: TokenView, status: ExploreStatus): boolean {
   return true;
 }
 
-function raised(token: TokenView): bigint {
+function toBig(value: string): bigint {
   try {
-    return BigInt(token.realTonRaised);
+    return BigInt(value);
   } catch {
     return 0n;
   }
+}
+
+/**
+ * TON raised on the curve. Migration to STON.fi clears the contract's reserve, so a graduated token
+ * counts as having raised at least its graduation target.
+ */
+function raised(token: TokenView): bigint {
+  const now = toBig(token.realTonRaised);
+  if (!token.graduated) return now;
+  const target = toBig(token.graduationTarget);
+  return now > target ? now : target;
+}
+
+/** Progress to graduation; a graduated token stays at 100% after migration clears its reserve. */
+function progress(token: TokenView): number {
+  return token.graduated ? Math.max(token.progressBps, 10_000) : token.progressBps;
 }
 
 /** The tokens that match `query`, in its order. The input list is left as it is. */
 export function exploreTokens(tokens: readonly TokenView[], query: ExploreQuery): TokenView[] {
   const found = tokens.filter((t) => matchesStatus(t, query.status) && matchesSearch(t, query.text));
   // Array.prototype.sort is stable, so ties keep the API's newest-first order.
-  if (query.sort === 'progress') found.sort((a, b) => b.progressBps - a.progressBps);
+  if (query.sort === 'progress') found.sort((a, b) => progress(b) - progress(a));
   else if (query.sort === 'trades') found.sort((a, b) => b.tradeCount - a.tradeCount);
   else if (query.sort === 'raised') {
     found.sort((a, b) => {

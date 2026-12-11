@@ -99,45 +99,56 @@ export function Explore() {
             Try again
           </button>
         </div>
-      ) : tokens.length === 0 ? (
-        <p className={homeStyles.empty}>No tokens launched yet. Be the first to launch!</p>
-      ) : results.length === 0 ? (
-        <p className={homeStyles.empty}>No tokens match your search.</p>
       ) : (
         <>
-          <p className={styles.count} aria-live="polite">
-            {results.length} of {tokens.length} token{tokens.length === 1 ? '' : 's'}
-            {state === 'partial' && '. Some tokens could not be loaded right now.'}
-          </p>
-          <div className={homeStyles.list}>
-            {results.map((t) => {
-              const price = spotPriceTon({ virtualTon: BigInt(t.virtualTon), virtualTokens: BigInt(t.virtualTokens) });
-              return (
-                <Link key={t.address} to={`/token/${t.address}`} className={homeStyles.row}>
-                  <div className={homeStyles.rowTop}>
-                    <span className={homeStyles.avatarRing}>
-                      <TokenAvatar emoji="🚀" color={colorOf.get(t.address) ?? COLORS[0]} size={44} imageUrl={t.image || undefined} />
-                    </span>
-                    <div className={homeStyles.rowMain}>
-                      <strong className={homeStyles.rowName}>{t.name || 'Unnamed'}</strong>
-                      <span className={homeStyles.rowTicker}>${t.symbol || '???'}</span>
-                    </div>
-                  </div>
-                  <div className={homeStyles.rowPrice}>
-                    <span>{price ? formatTonPrice(price) : t.graduated ? 'Graduated' : 'Bonding curve'}</span>
-                    <span className="muted">
-                      {t.tradeCount} trade{t.tradeCount === 1 ? '' : 's'}
-                    </span>
-                  </div>
-                  {t.graduated ? (
-                    <span className={homeStyles.gradTag}>STON.fi</span>
-                  ) : (
-                    <MiniCurve progress={Math.min(100, t.progressBps / 100)} />
-                  )}
-                </Link>
-              );
-            })}
-          </div>
+          {state === 'partial' && (
+            <div className={styles.partial} role="status">
+              <span className="muted">Some tokens could not be loaded right now.</span>
+              <button type="button" className="btn-ghost" onClick={() => setAttempt((n) => n + 1)}>
+                Try again
+              </button>
+            </div>
+          )}
+          {tokens.length === 0 ? (
+            <p className={homeStyles.empty}>No tokens launched yet. Be the first to launch!</p>
+          ) : results.length === 0 ? (
+            <p className={homeStyles.empty}>No tokens match your search.</p>
+          ) : (
+            <>
+              <p className={styles.count} aria-live="polite">
+                {results.length} of {tokens.length} token{tokens.length === 1 ? '' : 's'}
+              </p>
+              <div className={homeStyles.list}>
+                {results.map((t) => {
+                  const price = spotPriceTon({ virtualTon: BigInt(t.virtualTon), virtualTokens: BigInt(t.virtualTokens) });
+                  return (
+                    <Link key={t.address} to={`/token/${t.address}`} className={homeStyles.row}>
+                      <div className={homeStyles.rowTop}>
+                        <span className={homeStyles.avatarRing}>
+                          <TokenAvatar emoji="🚀" color={colorOf.get(t.address) ?? COLORS[0]} size={44} imageUrl={t.image || undefined} />
+                        </span>
+                        <div className={homeStyles.rowMain}>
+                          <strong className={homeStyles.rowName}>{t.name || 'Unnamed'}</strong>
+                          <span className={homeStyles.rowTicker}>${t.symbol || '???'}</span>
+                        </div>
+                      </div>
+                      <div className={homeStyles.rowPrice}>
+                        <span>{price ? formatTonPrice(price) : t.graduated ? 'Graduated' : 'Bonding curve'}</span>
+                        <span className="muted">
+                          {t.tradeCount} trade{t.tradeCount === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      {t.graduated ? (
+                        <span className={homeStyles.gradTag}>STON.fi</span>
+                      ) : (
+                        <MiniCurve progress={Math.min(100, t.progressBps / 100)} />
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </>
+          )}
         </>
       )}
     </div>

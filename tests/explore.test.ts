@@ -62,6 +62,13 @@ describe('explore search', () => {
 });
 
 describe('explore filter and sort', () => {
+  it('keeps a migrated token at the top for progress and TON raised', () => {
+    // Migration clears the reserve: the API then reports 0 raised and 0 progress.
+    const migrated = token({ address: addrC, name: 'Moon Frog', symbol: 'FROG', progressBps: 0, graduated: true, migrated: true, realTonRaised: '0' });
+    expect(exploreTokens([doge, cat, migrated], { text: '', status: 'all', sort: 'progress' })[0]).toBe(migrated);
+    expect(exploreTokens([doge, cat, migrated], { text: '', status: 'all', sort: 'raised' })[0]).toBe(migrated);
+  });
+
   it('filters by curve or graduated', () => {
     expect(exploreTokens(list, { text: '', status: 'curve', sort: 'newest' })).toEqual([doge, cat]);
     expect(exploreTokens(list, { text: '', status: 'graduated', sort: 'newest' })).toEqual([grad]);
