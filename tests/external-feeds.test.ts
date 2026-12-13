@@ -31,9 +31,9 @@ describe.each(Object.entries(outages))('external feeds fail safe on %s', (_name,
     expect(await fetchTonPrice()).toBeNull();
   });
 
-  it('TonAPI wallet jettons resolve to an empty list', async () => {
+  it('TonAPI wallet jettons resolve to null (unknown), never to an empty wallet', async () => {
     vi.stubGlobal('fetch', vi.fn(respond));
-    expect(await fetchWalletJettons('EQA1')).toEqual([]);
+    expect(await fetchWalletJettons('EQA1')).toBeNull();
   });
 
   it('launchpad API resolves to an error list and an error lookup, never to "no tokens"', async () => {

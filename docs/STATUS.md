@@ -9,6 +9,29 @@ Telegram (open the app, connect a wallet, launch and trade a token). Image uploa
 2026-11-19 13:54 UTC. The free AI image generator (ADR-012) is built and proven on a preview; it is not in production
 until its pull request is merged on the founder's ask.
 
+## Bandana Edition redesign 2026-12-13 (branch `claude/project-thread-luudyi`, not merged)
+
+The app is rebuilt to the founder's Bandana Edition boards (My Portfolio, Watch & Track, Your Setup, Wallet Hub, Trade
+Settings, Order Center and the earlier screens). Contracts, fees and the transaction builders are unchanged.
+
+- Bottom bar: Discover, Watchlist, Launch, Portfolio, Profile (the Wallet hub opens from Profile). New routes `/watchlist`, `/launch` (Creator Studio),
+  `/portfolio`, `/wallet`, `/settings/trading`, `/orders`; `/create` and `/my-tokens` redirect to the new ones.
+- Buy and Sell are one Quick Trade page (`src/pages/QuickTrade.tsx`, still `/buy/:id` and `/sell/:id`) with preset
+  amounts, percent-of-balance sells, a fee reserve, slippage from Trade Settings and the same live-read and pending-trade
+  rules as before. Buy.tsx, Sell.tsx and MyTokens.tsx are gone; Portfolio replaces My Tokens.
+- Works today, stored only on the device: token watchlist (100 max), watched wallets (address + label), trade settings
+  (presets, slippage, fee reserve), display preference (reduced motion).
+- Honest-data rules: an unknown balance, value or total shows "—", never 0; the portfolio total is shown only when
+  every holding is priced; a graduated token is not priced from the curve.
+- Shown as "Planned" (nothing works behind them): alerts and Telegram alerts, quiet hours, watch rooms, price-impact
+  alert, address book, price chart, "Recover initial", and the Order Center's Automation tab (limit orders, take
+  profit, stop loss, recurring buys) with a disabled "Not available yet" button.
+- The 52-task upgrade plan (`TON_Launchpad_Bandana_Upgrade_Plan.md`) was never received, so it was not followed.
+- Checks on this branch: `npm test` 334/334 (18 files, 38 new in `tests/bandana-libs.test.ts`), `npm run lint` 0 errors,
+  `npm run build` passes. Contract tests not rerun (contracts untouched).
+
+Merging into `clawdbot-permanent` deploys production and needs the founder's go.
+
 ## Public trading release 2026-12-11 (merged as 011e88e, live in production)
 
 Branch `claude/project-thread-4jupnn` folds together the fixes needed before public trading:
@@ -31,7 +54,7 @@ Live check 2026-12-11 18:26 UTC (production deploy of 11da46b): `/api/health` ok
 | Lint | PASS | `npm run lint` (0 errors, 5 warnings on 3efb51c and on e623b19, 2026-11-19; before that 0 errors, e113ccf; again with the API read-path change, and 2026-11-18 on 3df8aa4, fae7421, d41d543 and 345365e: 0 errors, 5 warnings; the same on 2ef6051 and cc2436d, 2026-11-19) |
 | Contract compile | PASS | `cd contracts && npm run build`, wrappers in sync (2026-11-19 on 3efb51c and on e623b19; e113ccf; again 2026-11-18 in the `/verify` runs on 3df8aa4, fae7421, d41d543 and 345365e; 2026-11-19 on 2ef6051 and on cc2436d) |
 | Contract tests | PASS | 96 passed and 1 skipped of 97 again on the commit after 510f2ab (the large-metadata test now pads links with three-byte characters); 96 passed and 1 skipped of 97 on 2026-11-23 (the commit after 1685f12: project links cut to website, X and Telegram, folded into the redesign branch); 96/96 on 3efb51c and on e623b19 (2026-11-19, contracts unchanged); 96/96 on 2ef6051 (2026-11-19: adds the two wallet-app deploy tests) and again on cc2436d; before that 94/94 sandbox and script tests against the compiled contracts (93 + the rehearsal-build suite, which runs after `npm run build:rehearsal`), incl. the ADR-010 router wallet guard; e113ccf, 2026-11-17; 93 passed + 1 skipped (no rehearsal build) in the `/verify` run of the API review follow-up on 3df8aa4, 2026-11-18; 94/94 in the `/verify` runs on fae7421, d41d543 and 345365e, 2026-11-18 |
-| App/API tests | PASS | 262/262 on 2026-11-23 (the commit after 510f2ab: review fixes, a website domain with an empty label is rejected); 260/260 on 2026-11-23 (the commit after 1685f12: project links cut to website, X and Telegram, folded into the redesign branch); 235/235 vitest (2026-11-19 on e623b19: the image folder named by a keyed hash instead of the Telegram id, the request that crosses UTC midnight, the log line); 232/232 (2026-11-19 on 3efb51c: 36 new tests for the image generator, its daily limits and the upload checks); 196/196 (2026-11-19 on cc2436d: the deploy page's checks before every send, its single unresolved send, the exact router type and the STON.fi time limit); 192/192 (2026-11-19 on 2ef6051: the wallet-approved factory deploy and its production env rule); 178/178 (2026-11-18, PR #12 on 345365e: a launch whose reads keep failing waits at most a minute; 176/176 on d41d543: trading only on a live read, retry budget per instance, age limits on last-good data, the final review fixes, the code-review bot's fixes); 172/172 on fae7421; 136/136 on 3df8aa4 (list refresh coalesced and filled from the last read, short cache for a partial list, retryable errors in the client); 119/119 with the API read-path change on 933a165; 68/68 at e113ccf |
+| App/API tests | PASS | 334/334 on 2026-12-13 (Bandana Edition redesign branch: watchlist, trade settings, trade maths, send checks, portfolio values, token cards); 262/262 on 2026-11-23 (the commit after 510f2ab: review fixes, a website domain with an empty label is rejected); 260/260 on 2026-11-23 (the commit after 1685f12: project links cut to website, X and Telegram, folded into the redesign branch); 235/235 vitest (2026-11-19 on e623b19: the image folder named by a keyed hash instead of the Telegram id, the request that crosses UTC midnight, the log line); 232/232 (2026-11-19 on 3efb51c: 36 new tests for the image generator, its daily limits and the upload checks); 196/196 (2026-11-19 on cc2436d: the deploy page's checks before every send, its single unresolved send, the exact router type and the STON.fi time limit); 192/192 (2026-11-19 on 2ef6051: the wallet-approved factory deploy and its production env rule); 178/178 (2026-11-18, PR #12 on 345365e: a launch whose reads keep failing waits at most a minute; 176/176 on d41d543: trading only on a live read, retry budget per instance, age limits on last-good data, the final review fixes, the code-review bot's fixes); 172/172 on fae7421; 136/136 on 3df8aa4 (list refresh coalesced and filled from the last read, short cache for a partial list, retryable errors in the client); 119/119 with the API read-path change on 933a165; 68/68 at e113ccf |
 | Claude PR review on GitHub | READY, needs secret | `claude-code-review.yml` + `claude.yml`; founder adds `CLAUDE_CODE_OAUTH_TOKEN` (`docs/EXECUTION.md`) |
 | GitHub Actions | PASS | "CI and deploy" green on 6638371 (2026-11-05); billing lock is gone |
 | Security review | PASS with notes | `docs/SECURITY.md`: no open CRITICAL/HIGH in our code (2026-11-12: pool pre-seeding attack #20 fixed by ADR-010, needs testnet proof); dependency notes #18–19; no independent audit yet (#12) |
@@ -41,7 +64,7 @@ Live check 2026-12-11 18:26 UTC (production deploy of 11da46b): `/api/health` ok
 | Testnet deployment | PASS | factory `kQBHQEBnG5xWWNNCZr6C81vZv1jJij3KyJkiTJjtMXXwhRnx` deployed 2026-11-14; it embeds STON.fi's broken testnet router, so redeploy if a working one appears. sell and refund checks passed 2026-11-17 |
 | Mainnet deployment | PASS (factory), smoke test open | testnet gate PASS and "MAINNET GO-LIVE APPROVED" (2026-11-17). On 2026-11-19 the founder deployed the factory `EQBJLEGjCAaZ7hLmW1LoJNa59nU6h4F56vhlk4s-4GKh9-55` from his wallet app on `/deploy-factory` (ADR-011, `docs/EXECUTION.md` "Factory deploy from a wallet app"), because the mnemonic-in-a-file step could not be done safely (SECURITY #27); the page verified `get_factory_info` and the address equals the one computed from his wallet and the pinned treasury and router (`docs/VERIFICATION.md`). Vercel Production points at it and was redeployed. Open: the founder's smoke test in Telegram |
 | TON Connect validation | BLOCKED_HUMAN | testnet factory exists; needs a Tonkeeper testnet wallet run (`docs/EXECUTION.md` 4-7). Also check that the wallet list shows Telegram's wallet once and that it connects (the stale hand-written "Wallet" entry, review finding TC-1, was removed) |
-| Design pixel pass | DEFERRED | `DESIGN_PIXEL_PASS = WAITING_FOR_FOUNDER_ASSET` |
+| Design pixel pass | IN REVIEW | Bandana Edition boards received 2026-12-13; screenshots at 390x844 and 1440x1024 compared on branch `claude/project-thread-luudyi`; a final logo from the founder is still to come |
 
 ## Deployment facts
 

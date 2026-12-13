@@ -84,6 +84,14 @@ describe('explore filter and sort', () => {
     expect(exploreTokens(list, { text: '', status: 'all', sort: 'trades' })).toEqual([grad, doge, cat]);
   });
 
+  it('keeps only tokens that raised at least the minimum, counting a migrated token at its target', () => {
+    const migrated = token({ address: addrC, name: 'Moon Frog', symbol: 'FROG', graduated: true, migrated: true, realTonRaised: '0' });
+    const ton = (n: number) => BigInt(n) * 1_000_000_000n;
+    expect(exploreTokens([doge, cat, migrated], { text: '', status: 'all', sort: 'newest', minRaised: ton(10) })).toEqual([cat, migrated]);
+    expect(exploreTokens([doge, cat, migrated], { text: '', status: 'all', sort: 'newest', minRaised: ton(1000) })).toEqual([migrated]);
+    expect(exploreTokens([doge, cat, migrated], { text: '', status: 'all', sort: 'newest', minRaised: 0n })).toEqual([doge, cat, migrated]);
+  });
+
   it('does not reorder the list it is given', () => {
     const input = [doge, cat, grad];
     exploreTokens(input, { text: '', status: 'all', sort: 'trades' });

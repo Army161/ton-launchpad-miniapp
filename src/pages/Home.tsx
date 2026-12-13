@@ -1,16 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BrandHero } from '../components/Brand';
 import { ConnectButton } from '../components/ConnectButton';
-import { IconRocket } from '../components/Icons';
-import { TokenAvatar } from '../components/TokenAvatar';
-import { liveTokenFromCard, registerLiveTokens, launchpadToToken } from '../data/tokens';
+import { IconBookmark, IconRocket } from '../components/Icons';
+import { TokenCard, TokenCardSkeleton, type TokenCardData } from '../components/TokenCard';
+import { AppHeader, Chips, EmptyState, ListProblem, SearchField, Segmented } from '../components/ui';
+import { liveTokenFromCard, registerLiveTokens } from '../data/tokens';
 import { fetchChange24hMap } from '../lib/dexscreener';
-import { fetchTonPrice } from '../lib/coingecko';
-import { fetchLaunchpadTokens } from '../lib/launchpadApi';
-import { CONFIG } from '../lib/config';
-import { spotPriceTon } from '../lib/contracts';
-import { formatChange, formatTonPrice, formatUsdPrice } from '../lib/format';
+import { exploreTokens, type ExploreQuery } from '../lib/explore';
+import { formatChange, formatUsdPrice } from '../lib/format';
+import { cardFromView } from '../lib/tokenCards';
+import { useLaunchpadList } from '../lib/useLaunchpadList';
+import { watchedTokens } from '../lib/watchlist';
 import styles from './Home.module.css';
 
 const STON_ASSETS = 'https://api.ston.fi/v1/assets';
@@ -24,252 +24,197 @@ type StonAsset = {
   third_party_usd_price?: string;
 };
 
-type Card = {
-  id: string;
-  name: string;
-  ticker: string;
-  priceUsd: number;
-  /** Spot price on the bonding curve, launchpad tokens only. */
-  priceTon?: number;
-  change24h: number | null;
-  imageUrl: string;
-  color: string;
-  source: 'launchpad' | 'stonfi';
-  curveProgress?: number;
-  graduated?: boolean;
+type Market = { id: string; name: string; ticker: string; priceUsd: number; change24h: number | null; imageUrl: string };
+
+type Source = 'launchpad' | 'dex';
+type Lens = 'new' | 'near' | 'graduated';
+
+/** The three Discover chips as Explore queries: newest first, closest to graduating, and graduated. */
+const LENS_QUERY: Record<Lens, Omit<ExploreQuery, 'text'>> = {
+  new: { status: 'all', sort: 'newest' },
+  near: { status: 'curve', sort: 'progress' },
+  graduated: { status: 'graduated', sort: 'newest' },
 };
 
-const COLORS = ['#30A1F5', '#F5A623', '#3DDC84', '#FF8C42', '#8B95A5', '#E05CFF', '#FF5C72', '#50E3C2'];
-
-function pickColor(i: number) {
-  return COLORS[i % COLORS.length];
-}
-
-type Tab = 'launchpad' | 'graduated';
-
-/** After a failed load the launchpad list is fetched once more on its own, this much later; then Try again. */
-const LIST_RETRY_MS = 5000;
-
-export function Home() {
-  const [tab, setTab] = useState<Tab>('launchpad');
-  const [cards, setCards] = useState<Card[]>([]);
-  const [loading, setLoading] = useState(true);
-  // 'error': the list could not be loaded, which must not read as "no tokens yet". 'partial': some were left out.
-  const [lpState, setLpState] = useState<'ok' | 'partial' | 'error'>('ok');
-  const [lpAttempt, setLpAttempt] = useState(0);
-  const [tonPrice, setTonPrice] = useState<{ usd: number; change24h: number | null } | null>(null);
+/** STON.fi's listed assets with a live price, the first 20, with DexScreener's 24h change where it has one. */
+function useDexMarkets(enabled: boolean) {
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [state, setState] = useState<'idle' | 'loading' | 'ok' | 'error'>('idle');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    fetchTonPrice().then(setTonPrice);
-  }, []);
-
-  useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
-
-    async function loadLaunchpad() {
-      setLoading(true);
-      const list = await fetchLaunchpadTokens();
-      if (cancelled) return;
-      if (list.status === 'error' || (list.partial && list.tokens.length === 0)) {
-        setCards([]);
-        setLpState('error');
-        setLoading(false);
-        if (lpAttempt === 0) retry = setTimeout(() => setLpAttempt(1), LIST_RETRY_MS);
-        return;
-      }
-      const lpTokens = list.tokens;
-
-      registerLiveTokens(lpTokens.map(launchpadToToken));
-
-      const lpCards: Card[] = lpTokens.map((t, i) => ({
-        id: t.address,
-        name: t.name || 'Unnamed',
-        ticker: t.symbol || '???',
-        priceUsd: 0,
-        priceTon: spotPriceTon({ virtualTon: BigInt(t.virtualTon), virtualTokens: BigInt(t.virtualTokens) }),
-        change24h: null,
-        imageUrl: t.image,
-        color: pickColor(i),
-        source: 'launchpad' as const,
-        curveProgress: Math.min(100, t.progressBps / 100),
-        graduated: t.graduated,
-      }));
-
-      setCards(lpCards);
-      setLpState(list.partial ? 'partial' : 'ok');
-      setLoading(false);
-    }
-
-    async function loadGraduated() {
-      setLoading(true);
+    setState('loading');
+    (async () => {
       try {
         const res = await fetch(STON_ASSETS);
-        if (!res.ok) throw new Error('ston fetch failed');
+        if (!res.ok) throw new Error(`STON.fi answered ${res.status}`);
         const data = (await res.json()) as { asset_list?: StonAsset[] };
         const list = (data.asset_list ?? [])
-          .filter((a) => {
-            const p = parseFloat(a.dex_usd_price ?? a.third_party_usd_price ?? '0');
-            return p > 0 && a.symbol && a.display_name;
-          })
+          .filter((a) => parseFloat(a.dex_usd_price ?? a.third_party_usd_price ?? '0') > 0 && a.symbol && a.display_name)
           .slice(0, 20);
-
-        const addrs = list.map((a) => a.contract_address);
-        const changeMap = await fetchChange24hMap(addrs);
-
-        const mapped: Card[] = list.map((a, i) => ({
+        const changes = await fetchChange24hMap(list.map((a) => a.contract_address));
+        const mapped: Market[] = list.map((a) => ({
           id: a.contract_address,
           name: a.display_name ?? a.symbol ?? '?',
-          ticker: (a.symbol ?? '???').toUpperCase(),
+          ticker: (a.symbol ?? '').toUpperCase(),
           priceUsd: parseFloat(a.dex_usd_price ?? a.third_party_usd_price ?? '0'),
-          change24h: changeMap.get(a.contract_address) ?? null,
+          change24h: changes.get(a.contract_address) ?? null,
           imageUrl: a.image_url ?? '',
-          color: pickColor(i),
-          source: 'stonfi' as const,
-          graduated: true,
         }));
-
-        if (!cancelled) {
-          registerLiveTokens(mapped.map((c) => liveTokenFromCard(c)));
-          setCards(mapped);
-          setLoading(false);
-        }
+        if (cancelled) return;
+        registerLiveTokens(mapped.map((m) => liveTokenFromCard({ ...m, color: '#30A1F5' })));
+        setMarkets(mapped);
+        setState('ok');
       } catch {
         if (!cancelled) {
-          setCards([]);
-          setLoading(false);
+          setMarkets([]);
+          setState('error');
         }
       }
-    }
-
-    if (tab === 'launchpad') loadLaunchpad();
-    else loadGraduated();
-
+    })();
     return () => {
       cancelled = true;
-      clearTimeout(retry);
     };
-  }, [tab, lpAttempt]);
+  }, [enabled, attempt]);
+
+  return { markets, state, retry: () => setAttempt((n) => n + 1) };
+}
+
+function marketCard(m: Market): TokenCardData {
+  return {
+    id: m.id,
+    name: m.name,
+    ticker: m.ticker,
+    imageUrl: m.imageUrl || undefined,
+    status: 'STON.fi market',
+    aside: (
+      <>
+        <span className="num">{formatUsdPrice(m.priceUsd)}</span>
+        {m.change24h != null ? (
+          <span className={`num ${m.change24h >= 0 ? 'positive' : 'negative'}`}>{formatChange(m.change24h)}</span>
+        ) : (
+          <span className="muted">24h —</span>
+        )}
+      </>
+    ),
+  };
+}
+
+function matchesMarket(m: Market, text: string): boolean {
+  const q = text.trim().replace(/^\$/, '').toLowerCase();
+  if (!q) return true;
+  return m.name.toLowerCase().includes(q) || m.ticker.toLowerCase().includes(q) || m.id.toLowerCase() === q;
+}
+
+/** Discover: the launchpad's home screen. */
+export function Home() {
+  const [source, setSource] = useState<Source>('launchpad');
+  const [lens, setLens] = useState<Lens>('new');
+  const [text, setText] = useState('');
+  const list = useLaunchpadList();
+  const dex = useDexMarkets(source === 'dex');
+  const watched = watchedTokens.use();
+
+  const launchpadCards = useMemo(
+    () => exploreTokens(list.tokens, { text, ...LENS_QUERY[lens] }).map(cardFromView),
+    [list.tokens, text, lens],
+  );
+  const dexCards = useMemo(() => dex.markets.filter((m) => matchesMarket(m, text)).map(marketCard), [dex.markets, text]);
+
+  const loading = source === 'launchpad' ? list.state === 'loading' : dex.state === 'loading' || dex.state === 'idle';
+  const cards = source === 'launchpad' ? launchpadCards : dexCards;
+  const hasAny = source === 'launchpad' ? list.tokens.length > 0 : dex.markets.length > 0;
 
   return (
     <div className={`page ${styles.page}`}>
-      <BrandHero
-        title="TON"
-        accent="Launchpad"
-        aside={<ConnectButton compact />}
-        subtitle={
-          <>
-            Launch and trade meme coins, from idea to liquidity on TON.
-            {tonPrice && (
-              <span className={styles.tonPrice}>
-                TON ${tonPrice.usd.toFixed(2)}
-                {tonPrice.change24h != null && (
-                  <span className={tonPrice.change24h >= 0 ? 'positive' : 'negative'}> {formatChange(tonPrice.change24h)}</span>
-                )}
-              </span>
-            )}
-          </>
-        }
+      <AppHeader title="LAUNCH YOUR" accent="NEXT IDEA" stack action={<ConnectButton />} subtitle="Discover, launch and trade on TON." />
+
+      <Link to="/launch" className={`btn-primary ${styles.launchBtn}`}>
+        <IconRocket size={22} />
+        Launch token
+      </Link>
+
+      <Segmented<Source>
+        label="Token source"
+        value={source}
+        onChange={setSource}
+        options={[
+          { value: 'launchpad', label: 'Launchpad' },
+          { value: 'dex', label: 'DEX markets' },
+        ]}
       />
 
-      <div className={styles.segment} role="tablist" aria-label="Token lists">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'launchpad'}
-          className={`${styles.segBtn}${tab === 'launchpad' ? ` ${styles.segActive}` : ''}`}
-          onClick={() => setTab('launchpad')}
-        >
-          Launchpad
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'graduated'}
-          className={`${styles.segBtn}${tab === 'graduated' ? ` ${styles.segActive}` : ''}`}
-          onClick={() => setTab('graduated')}
-        >
-          Graduated
-        </button>
-      </div>
+      <SearchField
+        value={text}
+        onChange={setText}
+        label="Search tokens"
+        placeholder={source === 'launchpad' ? 'Search tokens, tickers or addresses' : 'Search STON.fi markets'}
+      />
 
-      {tab === 'launchpad' && (
-        <Link to="/create" className={`btn-primary ${styles.launchBtn}`}>
-          <IconRocket size={20} />
-          Launch Token ({CONFIG.launchFee} TON)
+      {source === 'launchpad' && (
+        <Chips<Lens>
+          label="Filter tokens"
+          even
+          value={lens}
+          onChange={setLens}
+          options={[
+            { value: 'new', label: 'New' },
+            { value: 'near', label: 'Near graduation' },
+            { value: 'graduated', label: 'Graduated' },
+          ]}
+        />
+      )}
+
+      <section className={styles.list} aria-label={source === 'launchpad' ? 'Launchpad tokens' : 'STON.fi markets'} aria-busy={loading}>
+        {source === 'launchpad' && (list.state === 'error' || list.state === 'partial') && (
+          <ListProblem state={list.state} onRetry={list.retry} />
+        )}
+        {source === 'dex' && dex.state === 'error' && (
+          <div className="notice notice--error" role="alert">
+            <span style={{ flex: 1 }}>Could not load STON.fi markets. Try again shortly.</span>
+            <button type="button" className="btn-secondary btn-sm" onClick={dex.retry}>
+              Try again
+            </button>
+          </div>
+        )}
+
+        {loading ? (
+          <>
+            <TokenCardSkeleton />
+            <TokenCardSkeleton />
+          </>
+        ) : cards.length > 0 ? (
+          cards.map((c) => <TokenCard key={c.id} token={c} />)
+        ) : list.state === 'error' && source === 'launchpad' ? null : dex.state === 'error' && source === 'dex' ? null : hasAny ? (
+          <p className={styles.none}>No tokens match. Try another search or filter.</p>
+        ) : source === 'launchpad' ? (
+          <EmptyState icon={<IconRocket size={30} />} title="No tokens yet" text="Be the first to launch one on TON.">
+            <Link to="/launch" className="btn-secondary btn-sm">
+              Launch token
+            </Link>
+          </EmptyState>
+        ) : (
+          <p className={styles.none}>No STON.fi markets right now.</p>
+        )}
+      </section>
+
+      {source === 'launchpad' && list.tokens.length > 0 && (
+        <Link to="/explore" className={`btn-secondary ${styles.exploreLink}`}>
+          Explore all tokens: sort, filter and search
         </Link>
       )}
 
-      {loading ? (
-        <p className="muted loading-pulse">Loading tokens...</p>
-      ) : tab === 'launchpad' && lpState === 'error' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 12, marginTop: 48 }}>
-          <p className="muted" style={{ textAlign: 'center' }}>Could not load tokens. Try again shortly.</p>
-          <button type="button" className="btn-secondary" onClick={() => setLpAttempt((n) => n + 1)}>
-            Try again
-          </button>
-        </div>
-      ) : cards.length === 0 ? (
-        <p className={styles.empty}>
-          {tab === 'launchpad' ? 'No launchpad tokens yet. Be the first to launch!' : 'No graduated tokens found.'}
-        </p>
-      ) : (
-        <>
-          {tab === 'launchpad' && lpState === 'partial' && (
-            <p className="muted" style={{ fontSize: 12 }}>Some tokens could not be loaded right now.</p>
-          )}
-          <div className={styles.list}>
-            {cards.map((card) => {
-              const onCurve = card.source === 'launchpad' && !card.graduated && card.curveProgress != null;
-              const price =
-                card.priceUsd > 0
-                  ? formatUsdPrice(card.priceUsd)
-                  : card.priceTon
-                    ? formatTonPrice(card.priceTon)
-                    : card.graduated
-                      ? 'Graduated'
-                      : 'Bonding curve';
-              return (
-                <Link key={card.id} to={`/token/${card.id}`} className={styles.row}>
-                  <div className={styles.rowTop}>
-                    <span className={styles.avatarRing}>
-                      <TokenAvatar emoji={card.source === 'launchpad' ? '🚀' : '🪙'} color={card.color} size={44} imageUrl={card.imageUrl || undefined} />
-                    </span>
-                    <div className={styles.rowMain}>
-                      <strong className={styles.rowName}>{card.name}</strong>
-                      <span className={styles.rowTicker}>${card.ticker}</span>
-                    </div>
-                  </div>
-                  <div className={styles.rowPrice}>
-                    <span>{price}</span>
-                    {card.change24h != null && (
-                      <span className={card.change24h >= 0 ? 'positive' : 'negative'}>{formatChange(card.change24h)}</span>
-                    )}
-                  </div>
-                  {onCurve ? (
-                    <MiniCurve progress={card.curveProgress ?? 0} />
-                  ) : card.graduated ? (
-                    <span className={styles.gradTag}>STON.fi</span>
-                  ) : null}
-                </Link>
-              );
-            })}
-          </div>
-        </>
+      {watched.length === 0 && (
+        <Link to="/watchlist" className={styles.saveLink}>
+          <EmptyState
+            icon={<IconBookmark size={34} />}
+            title="Save your next discovery"
+            text="Build a watchlist to track tokens you're interested in."
+          />
+        </Link>
       )}
-    </div>
-  );
-}
-
-/** The token's real bonding-curve progress as a painted bar. */
-export function MiniCurve({ progress }: { progress: number }) {
-  const pct = Math.min(100, Math.max(0, progress));
-  return (
-    <div className={styles.mini} aria-label={`Bonding curve ${pct.toFixed(0)}% complete`}>
-      <span className={styles.miniTrack}>
-        <span className={styles.miniFill} style={{ width: `${Math.max(pct, 2)}%` }} />
-      </span>
-      <span className={styles.miniPct}>{pct.toFixed(0)}%</span>
     </div>
   );
 }

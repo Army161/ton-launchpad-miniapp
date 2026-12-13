@@ -1,0 +1,85 @@
+.page { gap: 12px; }
+
+.body { display: flex; flex-direction: column; gap: 12px; }
+
+/* Pressed Sell segment: muted fill and coral text, as on the Quick Sell board. */
+.segSell > button[aria-pressed='true'] {
+  background: rgba(140, 160, 190, 0.22);
+  box-shadow: none;
+  color: #ff8a7a;
+}
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+
+.amountBox {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 52px; padding: 0 14px;
+  border: 1px solid var(--line-strong); border-radius: 12px;
+  background: rgba(7, 11, 18, 0.55);
+}
+.amountBox:focus-within { border-color: var(--highlight); box-shadow: 0 0 0 2px rgba(40, 181, 246, 0.25); }
+.amountInput {
+  flex: 1; min-width: 0; padding: 12px 0;
+  border: none; outline: none; background: none;
+  color: var(--white); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.amountInput::placeholder { color: var(--text-dim); }
+.unit { font-size: 15px; font-weight: 700; color: var(--muted); }
+.balance { flex-shrink: 0; font-size: 13px; color: var(--muted); }
+
+.rowHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.editLink { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; color: var(--highlight); }
+
+.customRow { display: flex; align-items: center; gap: 8px; }
+.customInput { flex: 1; min-width: 0; }
+
+.lineButton {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  min-height: var(--tap); padding: 0 14px;
+  border: 1px solid var(--line-strong); border-radius: 12px; background: rgba(7, 11, 18, 0.45);
+  color: var(--white); font-size: 15px; text-align: left;
+}
+.lineButton:disabled { color: var(--text-dim); }
+
+.recover {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: rgba(120, 140, 170, 0.1);
+  color: var(--muted); opacity: 0.8;
+}
+.recoverText { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; font-size: 15px; }
+.recoverText small { font-size: 12px; color: var(--text-dim); }
+
+.slipRow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.slipPill {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 36px; padding: 0 16px;
+  border: 1px solid var(--line-strong); border-radius: 999px; background: rgba(7, 11, 18, 0.55);
+  color: var(--white); font-size: 15px; font-weight: 600;
+}
+
+.summary { display: flex; flex-direction: column; gap: 0; padding-top: 6px; padding-bottom: 6px; }
+
+.previewLink {
+  align-self: center; padding: 6px 4px; border: none; background: none;
+  color: var(--highlight); font-size: 14px; font-weight: 600;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+
+.go { width: 100%; }
+
+.steps { display: flex; flex-direction: column; gap: 8px; }
+.stepsTitle { margin: 0; font-size: 15px; font-weight: 700; color: var(--white); }
+
+.footer { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+.exitRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  min-height: var(--tap); padding: 0 2px;
+  border: none; border-bottom: 1px solid var(--line); background: none;
+  color: var(--white); font-size: 15px; text-align: left;
+}
+.exitRow:last-child { border-bottom: none; }
+
+@media (min-width: 1024px) {
+  .body { max-width: 560px; width: 100%; margin: 0 auto; }
+}

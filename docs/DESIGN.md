@@ -1,7 +1,7 @@
 # DESIGN.md — UI/UX Specification
 
-> **Status:** `DESIGN_PIXEL_PASS = WAITING_FOR_FOUNDER_ASSET`. Functional UI is complete; the pixel pass starts when
-> mockups or a Figma file are uploaded. It must not change contract or transaction behaviour.
+> **Status:** Bandana Edition boards received 2026-12-13 and built on branch `claude/project-thread-luudyi` (in
+> review). The pixel pass must not change contract or transaction behaviour.
 
 ## Reference launchpads
 
@@ -14,13 +14,17 @@
 
 | Screen | Route | Status |
 |--------|-------|--------|
-| Home | `/` | Built — tabs Launchpad / Graduated |
-| Creator Studio | `/create` | Built |
-| Token detail | `/token/:id` | Built |
-| Buy / Sell | `/buy/:id`, `/sell/:id` | Built — live quotes, 1% slippage, signing → confirming → done |
-| Explore | `/explore` | Built (2026-12-11): search by name, ticker or address; show all, on the curve or graduated; sort by newest, closest to graduation, most TON raised or most trades |
-| My Tokens | `/my-tokens` | Built — wallet jettons via TonAPI |
-| Profile | `/profile` | Built — Telegram profile and wallet |
+| Discover (Home) | `/` | Built — Launchpad / Graduated, link to Explore |
+| Explore | `/explore` | Built — search, filter, sort |
+| Watchlist | `/watchlist` | Built — tokens and watched wallets on the device; alerts Planned |
+| Creator Studio | `/launch` (`/create` redirects) | Built |
+| Portfolio | `/portfolio` (`/my-tokens` redirects) | Built — wallet jettons via TonAPI, values only when known |
+| Wallet Hub | `/wallet` | Built — balance, holdings, watched wallets; address book Planned |
+| Token detail | `/token/:id` | Built — chart Planned |
+| Quick Trade | `/buy/:id`, `/sell/:id` | Built — presets, percent sells, fee reserve, live quotes |
+| Trade Settings | `/settings/trading` | Built — on the device; price-impact alert Planned |
+| Order Center | `/orders` | Built — pending, history; automation Planned |
+| Your Setup | `/profile` | Built — Telegram profile, wallet, display; Telegram alerts Planned |
 
 ## Design tokens (locked)
 

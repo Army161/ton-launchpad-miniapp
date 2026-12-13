@@ -59,6 +59,15 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
   receives liquidity if STON.fi refunds the provision.
 - The founder is not required to spend 1,500 TON on mainnet to test it.
 
+## Screens and honest data (Bandana Edition, 2026-12-13)
+
+- Bottom bar: Discover, Watchlist, Launch, Portfolio, Profile (the Wallet hub opens from Profile). Also Explore, Token, Quick Trade (buy and sell), Trade
+  Settings, Order Center and Your Setup.
+- Watchlist, watched wallets, trade settings and display preferences are kept on the device only.
+- Missing data is never shown as zero: an unknown balance, value or total reads "—".
+- Features that do not work yet are labelled "Planned" and never pretend to run: alerts, quiet hours, watch rooms,
+  price-impact alert, address book, price chart, Recover initial, limit orders, take profit, stop loss, recurring buys.
+
 ## External feeds
 
 STON.fi, DexScreener, CoinGecko and TonAPI calls fail safe: a network error shows an empty state or "—", never a crash
