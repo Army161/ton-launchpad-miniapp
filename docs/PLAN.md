@@ -82,5 +82,5 @@ See fee mechanics section below.
 
 ## V1.1 candidates
 
-- Indexer or DB for token history beyond recent factory transactions (the Explore page, search and filter, was built 2026-12-11)
+- Indexer or DB for token history beyond recent factory transactions (the Explore page, search and filter, was built 2026-12-11; per-token trade history is indexed since 2026-12-13, ADR-015, but the token list still reads recent factory transactions)
 - Upload rate limit, code-splitting, independent audit

@@ -66,7 +66,9 @@ export type TokenView = {
   dexRouter: string;
 };
 
-const friendly = (a: Address) => a.toString({ bounceable: true, testOnly: serverNetwork() === 'testnet' });
+/** Bounceable friendly form of an address on the server's network. */
+export const friendlyAddress = (a: Address) => a.toString({ bounceable: true, testOnly: serverNetwork() === 'testnet' });
+const friendly = friendlyAddress;
 
 type TokenMetadata = Pick<TokenView, 'name' | 'symbol' | 'description' | 'image' | LinkKey>;
 

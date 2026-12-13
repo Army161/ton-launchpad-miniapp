@@ -3,7 +3,8 @@
   "outputDirectory": "dist",
   "framework": "vite",
   "functions": {
-    "api/image/*.ts": { "maxDuration": 60 }
+    "api/image/*.ts": { "maxDuration": 60 },
+    "api/trades.ts": { "maxDuration": 30 }
   },
   "headers": [
     {
