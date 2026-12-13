@@ -285,7 +285,7 @@ export function Create() {
 
   return (
     <div className={`page page--no-nav ${styles.page}`}>
-      <AppHeader
+      <AppHeader scene={step === 1 ? 'rocket' : step === 2 ? 'paint' : 'seal'}
         title={heading}
         accent={accent}
         back={step === 1 ? '/' : true}

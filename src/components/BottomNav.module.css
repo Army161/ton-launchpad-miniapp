@@ -90,3 +90,5 @@
     background: rgba(25, 94, 242, 0.16);
   }
 }
+.nav {background:#070e1df7; border-color:var(--line)}
+.active {color:var(--highlight)}

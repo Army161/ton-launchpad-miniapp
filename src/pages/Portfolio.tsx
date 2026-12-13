@@ -1,3 +1,4 @@
+import { Artwork } from '../components/Artwork';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ConnectButton } from '../components/ConnectButton';
@@ -79,7 +80,7 @@ export function Portfolio() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="My" accent="Portfolio" action={<ConnectButton />} subtitle="Your positions on TON, read live from your wallet." />
+      <AppHeader scene={tab === 'activity' ? 'lens' : tab === 'earnings' ? 'plane' : 'vault'} title="My" accent="Portfolio" action={<ConnectButton />} subtitle="Your positions on TON, read live from your wallet." />
 
       <Segmented<Tab>
         label="Portfolio view"
@@ -182,6 +183,7 @@ export function Portfolio() {
           )}
           {launched.length > 0 && (
             <>
+              <Artwork inset scene="moon" />
               <span className="caps-label">{holdings ? 'Launched by you, not held' : 'Launched by you'}</span>
               {launched.map((t) => (
                 <Link key={t.address} to={`/token/${t.address}`} className={`panel ${styles.row}`}>

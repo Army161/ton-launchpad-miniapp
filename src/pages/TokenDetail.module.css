@@ -73,3 +73,5 @@
   .big { font-size: 40px; }
   .chartEmpty { min-height: 260px; }
 }
+.ranges {gap:4px; flex-wrap:wrap}
+.ranges > :global(.chip) {padding-inline:6px; min-width:40px}

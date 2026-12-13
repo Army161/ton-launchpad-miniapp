@@ -1,3 +1,4 @@
+import { Artwork } from '../components/Artwork';
 import { Link } from 'react-router-dom';
 import { ConnectButton } from '../components/ConnectButton';
 import { IconBell, IconEye, IconGear, IconLink, IconPencil, IconReceipt, IconShield, IconTon, IconWallet } from '../components/Icons';
@@ -39,7 +40,7 @@ export function Profile() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="Your" accent="Setup" action={<ConnectButton />} subtitle="Your account, trading defaults and app preferences." />
+      <AppHeader scene="wolf" title="Your" accent="Setup" action={<ConnectButton />} subtitle="Your account, trading defaults and app preferences." />
 
       <div className={`panel ${styles.row}`}>
         <TokenAvatar label={user?.firstName ?? 'Guest'} imageUrl={user?.photoUrl} size={52} />
@@ -86,6 +87,7 @@ export function Profile() {
         </section>
 
         <section className="panel">
+          <Artwork scene="headphones" inset />
           <div className={styles.cardTitle}>Preferences</div>
           <div className="menu" style={{ marginTop: 8 }}>
             <MenuRow icon={<IconBell size={20} />} label="Telegram alerts" sub="Price and launch alerts by message" trailing={<span className="planned">Planned</span>} />
@@ -119,6 +121,7 @@ export function Profile() {
       </section>
 
       <section className="panel panel--glow">
+        <Artwork scene="plane" inset />
         <div className={styles.cardHead}>
           <div>
             <div className={styles.cardTitle}>Invite & earn</div>

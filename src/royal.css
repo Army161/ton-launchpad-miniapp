@@ -1,0 +1,108 @@
+:root {
+  --ink: #030811;
+  --navy: #071121;
+  --panel: #0b182c;
+  --line: #253b58;
+  --line-strong: #365477;
+  --highlight: #24bcff;
+  --royal: #075cf5;
+  --text-dim: #90a6c1;
+  --blue-fill: linear-gradient(160deg, #0773fc, #0449d9);
+  --corner: 14px;
+  --gutter: 16px;
+  --lift: 0 8px 25px #0004;
+  --display: 'Barlow Condensed', sans-serif;
+}
+.app-shell::before {
+  background: linear-gradient(#000 60px, var(--ink) 460px);
+}
+.panel,
+.card,
+.input,
+.search,
+.btn-secondary,
+.chip,
+.seg > button {
+  border-radius: var(--corner);
+  border-color: var(--line);
+}
+.panel,
+.card {
+  background: linear-gradient(125deg, #0d1b31, #070f1d);
+  box-shadow: var(--lift);
+}
+.search,
+.input,
+.chip,
+.seg > button {
+  background-color: #091320;
+}
+.btn-primary:not(:disabled) {
+  filter: none;
+}
+.btn-primary::before {
+  filter: none;
+  background: var(--blue-fill);
+  border: 1px solid #249aff;
+  border-radius: var(--corner);
+  inset: 0;
+  box-shadow: var(--lift);
+}
+.seg {
+  padding: 0;
+  gap: 6px;
+  background: none;
+  border: none;
+}
+.seg > button {
+  border: 1px solid var(--line);
+  min-height: var(--tap);
+  font-size: 14px;
+  padding: 6px;
+}
+.chip {
+  min-height: var(--tap);
+}
+.seg > button[aria-pressed='true'],
+.chip[aria-pressed='true'] {
+  box-shadow: none;
+  border-color: #249aff;
+}
+.art {
+  width: 100%;
+  object-fit: cover;
+  aspect-ratio: 2.25;
+  flex: none;
+  display: block;
+  object-position: center;
+  border-radius: var(--corner);
+}
+.art[data-scene='sapphire'] {
+  aspect-ratio: 1.54;
+}
+.art[data-scene='panther'] {
+  aspect-ratio: 1.48;
+  object-position: center bottom;
+}
+.art[data-scene='racer'] {
+  aspect-ratio: 1.75;
+}
+.art[data-scene='turbo'],
+.art[data-scene='bike'] {
+  aspect-ratio: 3.1;
+}
+.art.inset {
+  aspect-ratio: 4.6;
+  margin-bottom: 12px;
+}
+@media (min-width: 1024px) {
+  .art:not(.inset) {
+    height: 222px;
+    aspect-ratio: auto;
+    object-fit: contain;
+    background: #000;
+  }
+  .art.inset {
+    max-height: 125px;
+  }
+}

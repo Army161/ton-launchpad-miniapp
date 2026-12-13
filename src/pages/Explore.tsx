@@ -48,7 +48,7 @@ export function Explore() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="EXPLORE" accent="TON" back="/" />
+      <AppHeader scene="compass" title="EXPLORE" accent="TON" back="/" />
 
       <SearchField value={text} onChange={setText} label="Search tokens" placeholder="Name, ticker or address" />
 
@@ -91,7 +91,7 @@ export function Explore() {
         )}
       </section>
 
-      <Sheet open={sheetOpen} title="Build your feed" onClose={() => setSheetOpen(false)}>
+      <Sheet scene="mixer" open={sheetOpen} title="Build your feed" onClose={() => setSheetOpen(false)}>
         <div className={styles.rows}>
           <label className={styles.row}>
             <span className="caps-label">Lifecycle</span>

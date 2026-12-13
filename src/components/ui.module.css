@@ -69,3 +69,23 @@
 .summaryStrong { font-size: 15px; }
 
 .sectionHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.header { padding:0 var(--gutter) 0; text-align:left; overflow:clip; }
+.topRow { min-height:66px; padding-bottom:5px; }
+.header > img { width:calc(100% + 32px); max-width:none; margin:0 -16px; border-radius:0; }
+.header .title {
+  display:block; margin:7px 0 0; transform:none; font:italic 700 clamp(29px,9.1vw,42px)/1.06 var(--display);
+  letter-spacing:-.02em; text-transform:uppercase;
+}
+.titleWhite,.titleBlue {text-shadow:none;padding:0}
+.titleWhite {margin-right:0}
+.titleBlue {color:var(--highlight)}
+.titleBrush {display:none}
+.subtitle {font-size:14px;color:var(--muted);margin-top:6px}
+@media (min-width:1024px) {
+  .header {margin:0;display:grid;grid-template-columns:1fr 44%;grid-template-rows:auto 1fr auto;column-gap:16px;padding:0 20px 20px;background:#000;border-radius:20px;}
+  .header > img {grid-area:1/2/4/3;width:100%;margin:0;align-self:center;}
+  .header .title {align-self:center;font-size:clamp(32px,3.7vw,52px)}
+  .header .titleStack {display:flex;align-items:start}
+  .topRow {padding-top:8px}
+}

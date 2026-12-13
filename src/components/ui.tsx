@@ -2,7 +2,8 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { displayPrefs } from '../lib/tradeSettings';
 import { useNavigate } from 'react-router-dom';
-import { Cloth, Crown } from './Brand';
+import { Artwork, type Scene } from './Artwork';
+import { Crown } from './Brand';
 import { IconBack, IconChevronRight, IconClose, IconSearch } from './Icons';
 import styles from './ui.module.css';
 
@@ -35,10 +36,11 @@ export function BrushUnderline({ className = '' }: { className?: string }) {
 }
 
 /**
- * Top of every screen: torn bandanna cloth in the corners, the wordmark, an optional back button and action, then the
- * page title in white graffiti with the accent word in blue over a brush stroke.
+ * Shared navigation and decorative route artwork above the
+ * page title.
  */
 export function AppHeader({
+  scene,
   title,
   accent,
   stack = false,
@@ -48,6 +50,7 @@ export function AppHeader({
   action,
   compact = false,
 }: {
+  scene: Scene;
   title?: string;
   accent?: string;
   /** Put the accent on its own line. */
@@ -69,8 +72,6 @@ export function AppHeader({
   };
   return (
     <header className={`${styles.header} ${compact ? styles.headerCompact : ''}`}>
-      <Cloth corner="left" className={styles.cloth} />
-      <Cloth corner="right" className={styles.cloth} />
       {!back && action ? (
         // A tab screen with an action (Discover): wordmark on the left, the action on the right.
         <div className={`${styles.topRow} ${styles.topRowSplit}`}>
@@ -90,12 +91,13 @@ export function AppHeader({
           <div className={`${styles.topSide} ${styles.topSideRight}`}>{action}</div>
         </div>
       )}
+      <Artwork scene={scene} />
       {title && (
         <h1 className={`${styles.title} ${stack ? styles.titleStack : ''}`}>
           <span className={styles.titleWhite}>{title}</span>
           {accent && (
             <>
-              {stack ? null : ' '}
+              {' '}
               <span className={styles.titleBlue}>
                 {accent}
                 <BrushUnderline className={styles.titleBrush} />
@@ -268,11 +270,13 @@ let openSheets = 0;
  * app behind it is inert, and focus returns to what opened it when it closes. Escape and the backdrop close it.
  */
 export function Sheet({
+  scene,
   open,
   title,
   onClose,
   children,
 }: {
+  scene?: Scene;
   open: boolean;
   title: string;
   onClose: () => void;
@@ -332,6 +336,7 @@ export function Sheet({
     <div className={`${styles.sheetLayer}${reduceMotion ? ' reduce-motion' : ''}`}>
       <button type="button" className={styles.sheetBackdrop} aria-label="Close" tabIndex={-1} onClick={onClose} />
       <section ref={dialog} className={styles.sheet} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
+        {scene && <Artwork inset scene={scene} />}
         <div className={styles.sheetHead}>
           <h2 className={styles.sheetTitle}>{title}</h2>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close">
