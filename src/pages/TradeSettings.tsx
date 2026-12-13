@@ -115,7 +115,7 @@ export function TradeSettings() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="Trade" accent="Settings" back="/profile" subtitle="Saved on this device. Every trade is still reviewed and signed in your wallet." />
+      <AppHeader scene="gear" title="Trade" accent="Settings" back="/profile" subtitle="Saved on this device. Every trade is still reviewed and signed in your wallet." />
 
       <Segmented<Side>
         label="Settings side"

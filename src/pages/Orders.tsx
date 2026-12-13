@@ -114,7 +114,7 @@ export function Orders() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="Order" accent="Center" back="/profile" />
+      <AppHeader scene={tab === 'history' ? 'pen' : 'watch'} title="Order" accent="Center" back="/profile" />
 
       <Segmented<Tab>
         label="Orders"
@@ -206,7 +206,7 @@ export function Orders() {
         </div>
       </Sheet>
 
-      <Sheet open={statusOpen} title="Network status" onClose={() => setStatusOpen(false)}>
+      <Sheet scene="shield" open={statusOpen} title="Network status" onClose={() => setStatusOpen(false)}>
         {health === null ? (
           <p className="muted loading-pulse">Checking…</p>
         ) : health === 'error' ? (

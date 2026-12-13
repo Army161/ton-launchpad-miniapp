@@ -50,14 +50,14 @@ export function newerTradeCount(history: TradeHistory, tokenTradeCount: number |
   return history.tradeCount > tokenTradeCount ? history.tradeCount : null;
 }
 
-export type Range = '1m' | '5m' | '15m' | '1h';
-export const RANGES: readonly Range[] = ['1m', '5m', '15m', '1h'];
-export const RANGE_SECONDS: Record<Range, number> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 };
+export type Range = '1m' | '5m' | '15m' | '1h' | '4h' | '1D';
+export const RANGES: readonly Range[] = ['1m', '5m', '15m', '1h', '4h', '1D'];
+export const RANGE_SECONDS: Record<Range, number> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1D': 86400 };
 /** The chart shows at most this many buckets, so a range is also a zoom: 1m covers 2 hours, 1h covers 5 days. */
 export const MAX_BUCKETS = 120;
 
 /** Total supply every launchpad token has, in whole tokens: market cap is price times this. */
-const TOTAL_SUPPLY_TOKENS = 1e9;
+export const TOTAL_SUPPLY_TOKENS = 1e9;
 
 /** The curve's price at launch, before any trade: 30 TON virtual against 1B tokens. */
 export const LAUNCH_PRICE_TON = Number(VIRTUAL_TON) / Number(VIRTUAL_TOKENS);

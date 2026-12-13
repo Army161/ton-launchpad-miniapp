@@ -86,7 +86,7 @@ export function WalletHub() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="Wallet" accent="Hub" back="/profile" subtitle={CONFIG.network === 'mainnet' ? 'TON Mainnet' : 'TON Testnet'} />
+      <AppHeader scene={tab === 'activity' ? 'lens' : tab === 'watched' ? 'links' : 'lock'} title="Wallet" accent="Hub" back="/profile" subtitle={CONFIG.network === 'mainnet' ? 'TON Mainnet' : 'TON Testnet'} />
 
       {!connected || !address ? (
         <EmptyState icon={<IconWallet size={28} />} title="No wallet connected." text="Connect a TON wallet to see your balance, send and receive.">
@@ -209,7 +209,7 @@ export function WalletHub() {
         </div>
       </Sheet>
 
-      <Sheet open={sendOpen} title="Send TON" onClose={() => setSendOpen(false)}>
+      <Sheet scene="plane" open={sendOpen} title="Send TON" onClose={() => setSendOpen(false)}>
         <form
           className={styles.form}
           onSubmit={(e) => {

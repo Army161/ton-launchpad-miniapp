@@ -117,7 +117,7 @@ export function Home() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="LAUNCH YOUR" accent="NEXT IDEA" stack action={<ConnectButton />} subtitle="Discover, launch and trade on TON." />
+      <AppHeader scene={source === 'dex' ? 'manta' : lens === 'graduated' ? 'trophy' : 'sapphire'} title="LAUNCH YOUR" accent="NEXT IDEA" stack action={<ConnectButton />} subtitle="Discover, launch and trade on TON." />
 
       <Link to="/launch" className={`btn-primary ${styles.launchBtn}`}>
         <IconRocket size={22} />

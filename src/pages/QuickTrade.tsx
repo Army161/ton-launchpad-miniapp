@@ -95,6 +95,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
     }
     ton.refresh();
     apply(l);
+    if (t.kind === 'buy') navigate(`/token/${id}`, { replace: true });
   }, apply);
 
   const slippageBps = mode === 'buy' ? settings.buySlippageBps : settings.sellSlippageBps;
@@ -296,7 +297,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
   if (status === 'loading') {
     return (
       <div className="page page--no-nav">
-        <AppHeader title="QUICK" accent={title} back={`/token/${id}`} />
+        <AppHeader scene={mode === 'buy' ? 'turbo' : 'bike'} title="QUICK" accent={title} back={`/token/${id}`} />
         <p className="loading-pulse">Loading token…</p>
       </div>
     );
@@ -305,7 +306,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
   if (token.source === 'launchpad' && token.graduated && !token.migrated) {
     return (
       <div className="page page--no-nav">
-        <AppHeader title="QUICK" accent={title} back={`/token/${token.id}`} />
+        <AppHeader scene={mode === 'buy' ? 'turbo' : 'bike'} title="QUICK" accent={title} back={`/token/${token.id}`} />
         <TokenStrip token={token} />
         <div className="notice notice--warn" role="status">
           This token reached its 1,500 TON goal. Curve trading is closed and its STON.fi pool is not open yet. Don't trade in
@@ -319,7 +320,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
     const swap = mode === 'buy' ? `ft=TON&tt=${token.id}` : `ft=${token.id}&tt=TON`;
     return (
       <div className="page page--no-nav">
-        <AppHeader title="QUICK" accent={title} back={`/token/${token.id}`} />
+        <AppHeader scene={mode === 'buy' ? 'turbo' : 'bike'} title="QUICK" accent={title} back={`/token/${token.id}`} />
         <TokenStrip token={token} />
         <p className="muted">This token trades on STON.fi now, so it is bought and sold there.</p>
         <a className="btn-primary" href={`https://app.ston.fi/swap?${swap}`} target="_blank" rel="noopener noreferrer">Open STON.fi</a>
@@ -359,7 +360,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
 
   return (
     <div className={`page page--no-nav ${styles.page}`}>
-      <AppHeader title="QUICK" accent={title} back={`/token/${token.id}`} />
+      <AppHeader scene={mode === 'buy' ? 'turbo' : 'bike'} title="QUICK" accent={title} back={`/token/${token.id}`} />
       <div className={styles.body}>
         <TokenStrip token={token} showStage={false} />
 
@@ -570,7 +571,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
         </p>
       </div>
 
-      <Sheet open={reviewOpen} title={mode === 'buy' ? 'Review buy' : 'Review sell'} onClose={() => setReviewOpen(false)}>
+      <Sheet scene="helmet" open={reviewOpen} title={mode === 'buy' ? 'Review buy' : 'Review sell'} onClose={() => setReviewOpen(false)}>
         <div className={`panel ${styles.summary}`}>
           <SummaryRow label={mode === 'buy' ? 'You pay' : 'You sell'} value={inputNano ? (mode === 'buy' ? `${nanoToInput(inputNano, 9, 9)} TON` : `${nanoToInput(inputNano, 9, 9)} ${ticker}`) : null} strong />
           <SummaryRow label="Estimated receive" value={estReceive} strong />
@@ -587,7 +588,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
         <p className={styles.footer}>Nothing is sent until you sign in your wallet.</p>
       </Sheet>
 
-      <Sheet open={slipOpen} title="Slippage" onClose={() => setSlipOpen(false)}>
+      <Sheet scene="gear" open={slipOpen} title="Slippage" onClose={() => setSlipOpen(false)}>
         <p className="hint">The trade fails instead of filling if you would receive less than this much under the quote.</p>
         <Chips
           label="Slippage"
@@ -609,7 +610,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
         </div>
       </Sheet>
 
-      <Sheet open={exitOpen} title="Exit sizes" onClose={() => setExitOpen(false)}>
+      <Sheet scene="hourglass" open={exitOpen} title="Exit sizes" onClose={() => setExitOpen(false)}>
         {!connected || balance === null || !reserves ? (
           <p className="hint">{!connected ? 'Connect a wallet to see what your balance would sell for.' : 'Your balance or the live price is not loaded yet.'}</p>
         ) : held === 0n ? (

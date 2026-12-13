@@ -25,3 +25,4 @@
 .connected svg {
   color: var(--highlight);
 }
+.btn {border-color:var(--highlight);background:#031021;min-height:var(--tap)}
