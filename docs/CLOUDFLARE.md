@@ -28,6 +28,9 @@ certificate issuance and its edge are bypassed, and "Under Attack"/bot checks ca
 - The API needs no change: it is same-origin, Telegram auth checks the signed `initData` and not the page origin, and
   token metadata stores image URLs on Vercel Blob, not on the app's domain.
 - `VITE_TWA_RETURN_URL` stays the `t.me` link of the bot.
+- `scripts/launch-production.sh` copies `VITE_MANIFEST_URL` from your local `.env.production` into Vercel with
+  `--force`. Set `VITE_MANIFEST_URL=https://tonlaunchpad.app/tonconnect-manifest.json` in that file before you run the
+  script again, or it puts the old `vercel.app` value back.
 
 ## Order of the switch
 
