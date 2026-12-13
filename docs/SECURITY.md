@@ -6,7 +6,7 @@
 |---|---|---|
 | `DEPLOY_MNEMONIC` / `KEEPER_MNEMONIC` | founder's machine (`.env.production`, ignored) | git, Vercel, chat, docs, logs |
 | `TELEGRAM_BOT_TOKEN`, `JWT_SECRET` | Vercel (server), local `.env.production` | `VITE_*`, git, chat |
-| `TONCENTER_API_KEY`, `BLOB_READ_WRITE_TOKEN` | Vercel (server) | `VITE_*`, git |
+| `TONCENTER_API_KEY`, `BLOB_READ_WRITE_TOKEN` | Vercel (server) | `VITE_*`, git, logs, URLs (the toncenter key goes only in the `X-API-Key` header, also for the v3 reads of `/api/trades`) |
 | `AI_GATEWAY_API_KEY` (optional; the deployment's OIDC token is used without it), `IMAGE_SELFTEST` (preview only, throwaway) | Vercel (server) | `VITE_*`, git, chat, docs |
 
 Controls: `.gitignore` ignores `.env.*` except the template; CI fails on tracked env files and on server variable
@@ -55,6 +55,7 @@ needs rotation.
 | 43 | MEDIUM | 2026-12-10 (outside audit, confirmed in code): image quotas are counted from stored files and the per-user pause is per serverless instance (`api/_lib/quota.ts`), so parallel requests to several instances can pass the limit before any file is stored | OPEN: needs an atomic shared counter (a create-if-absent slot in Blob, or a KV store); design in the remediation report. The daily global cap is read the same way, so it can be overshot by as many requests as arrive at once |
 | 44 | MEDIUM | 2026-12-10: the contract sandbox suite (`contracts/`, `npm test`) is not run in CI; CI runs only the app tests, which re-check maths in TypeScript | NOT AN ISSUE (2026-12-11): CI job "Lint, test, build" in .github/workflows/vercel-deploy.yml already builds, typechecks and runs the contract sandbox suite and checks the wrappers with git diff --exit-code; run 48581381731 on 69f1d74 logged 96 contract tests passed, 1 skipped (rehearsal-build.spec.ts, which only runs after npm run build:rehearsal). |
 | 45 | MEDIUM | 2026-12-10 (outside audit, confirmed in code): before graduation, a mint to a buyer's wallet that bounces is not rolled back in the curve's supply and reserve accounting (`bounced(JettonTransferInternal)` re-mints only once migrated) | OPEN: needs a contract change and therefore a new factory deploy; tokens on the current factory keep this behaviour. Design and test plan in the remediation report |
+| 46 | INFO | 2026-12-13 (trade indexer, ADR-015): `/api/trades` writes per-token trade indexes to the public Blob store | BY DESIGN on PR #29 (not merged): the indexes hold only public chain data (the TradeEvents and trace outcomes any explorer shows), so public access exposes nothing new. The address is parsed and length-capped before use; only tokens the chain proves came from our factory are indexed; a stored index is validated field by field and rebuilt from the chain if it does not parse; writes are conditional on the version read (`ifMatch`), so concurrent instances cannot interleave or roll back an index; the toncenter key travels only in the `X-API-Key` header and never into errors or logs. The page renders trade fields as text (React), never as HTML. Residual: whoever holds `BLOB_READ_WRITE_TOKEN` could write a false history; the next indexing run does not re-verify trades already stored |
 
 No unresolved CRITICAL findings. #40 (HIGH) is fixed on a branch that is not merged yet. Finding 12 is a risk the founder should weigh before mainnet.
 

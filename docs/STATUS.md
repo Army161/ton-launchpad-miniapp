@@ -12,10 +12,28 @@ until its pull request is merged on the founder's ask.
 ## Custom domain tonlaunchpad.app 2026-12-13 (branch `claude/project-thread-42zouo`, not merged)
 
 `tonlaunchpad.app` (primary) and `www.tonlaunchpad.app` (308 to the apex) are added to the Vercel project; the vercel.app
-URL stays as an alias. DNS records are in `docs/CLOUDFLARE.md` and are added by the founder in Cloudflare. This branch
-moves the TON Connect manifest and the documented production URL to the new domain. Production `VITE_MANIFEST_URL`
-changes to the new domain and BotFather moves only after HTTPS and `/api/health` answer on the new domain
-(`docs/VERIFICATION.md`, "Custom domain").
+URL stays as an alias. DNS records are in `docs/CLOUDFLARE.md`; the founder added them in Cloudflare (DNS only) and
+Vercel saw them at 21:36 UTC. The certificate did not issue on its own and was issued from the Vercel API at 21:50 UTC
+(auto-renew on). HTTPS, `/api/health` and the www redirect answer on the new domain (`docs/VERIFICATION.md`, "Custom
+domain"). This branch moves the TON Connect manifest and the documented production URL to the new domain. Production
+`VITE_MANIFEST_URL` changes with the merge, and BotFather moves only after the live manifest shows the new domain.
+
+## Trade indexer, price chart and Activity feed 2026-12-13 (PR #29, branch `claude/project-thread-dzgyae`, not merged)
+
+- `GET /api/trades?address=` indexes a launchpad token's curve trades from the minter's TradeEvents (toncenter v3) and
+  settles each one by its trace (ADR-015). The index is one JSON file per token in Vercel Blob
+  (`trades/v1/<env>/<network>/…`), written only when the version read is still current.
+- The Token Terminal's chart (Price and Market cap, 1m / 5m / 15m / 1h) and Activity feed read it; the "Planned"
+  chart placeholder is gone. A partial history is labelled "Still reading older trades.", never shown as complete.
+- Checks: `npm test` 423/423 (20 files; `tests/trades.test.ts` and `tests/trade-history.test.ts` include the real
+  mainnet QRECON and TEST1 transactions as fixtures), `npm run lint` 0 errors, `npm run build` passes. Contracts
+  untouched. Live check PASS 2026-12-13 19:29 UTC: the PR preview's `/api/trades` returned TEST1's 3 trades and
+  QRECON's 1 trade, all settled and complete, matching the chain (VERIFICATION, live gates).
+- CodeRabbit's second review (7 minor findings) fixed with tests: create-only first write, completeness judged per
+  request, traces found by hash and asked for one per id, chart clock and tick fixes, headline price refreshed when
+  the history is ahead of the token. Follow-up: a cut history draws nothing while its oldest trade is ahead of this
+  device's clock, and a window under a minute gets one time label to the second.
+- Merging into `clawdbot-permanent` deploys production, so it waits on the founder's go.
 
 ## Bandana Edition redesign 2026-12-13 (branch `claude/project-thread-luudyi`, not merged)
 
@@ -32,7 +50,7 @@ Settings, Order Center and the earlier screens). Contracts, fees and the transac
 - Honest-data rules: an unknown balance, value or total shows "—", never 0; the portfolio total is shown only when
   every holding is priced; a graduated token is not priced from the curve.
 - Shown as "Planned" (nothing works behind them): alerts and Telegram alerts, quiet hours, watch rooms, price-impact
-  alert, address book, price chart, "Recover initial", and the Order Center's Automation tab (limit orders, take
+  alert, address book, "Recover initial", and the Order Center's Automation tab (limit orders, take
   profit, stop loss, recurring buys) with a disabled "Not available yet" button.
 - The 52-task upgrade plan (`TON_Launchpad_Bandana_Upgrade_Plan.md`) was never received, so it was not followed.
 - Checks on this branch: `npm test` 334/334 (18 files, 38 new in `tests/bandana-libs.test.ts`), `npm run lint` 0 errors,

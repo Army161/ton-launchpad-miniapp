@@ -67,7 +67,16 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 - Watchlist, watched wallets, trade settings and display preferences are kept on the device only.
 - Missing data is never shown as zero: an unknown balance, value or total reads "—".
 - Features that do not work yet are labelled "Planned" and never pretend to run: alerts, quiet hours, watch rooms,
-  price-impact alert, address book, price chart, Recover initial, limit orders, take profit, stop loss, recurring buys.
+  price-impact alert, address book, Recover initial, limit orders, take profit, stop loss, recurring buys.
+- The Token Terminal's price chart and Activity feed (2026-12-13, ADR-015) show only real curve trades, read from
+  the minter's TradeEvents and settled by trace. Price tab: the curve price after each trade, (30 TON + real TON
+  raised) / (1B tokens − supply). Market cap tab: that price × 1B tokens. Windows 1m, 5m, 15m and 1h end now; the
+  price at the window's start is carried in from the last earlier trade (or the launch price). When older trades were
+  cut from the answer (`truncated`), the line starts at the oldest trade sent, since the price before it is unknown. Activity lists each
+  trade newest first: side, TON, tokens, trader and time, with a Tonviewer link; a pending trade says so and a
+  failed one (its mint or payout bounced) is marked Failed. The chart still plots it, because the minter's curve
+  state moved and a bounced mint is not rolled back (SECURITY #45), so the chart always matches the headline price. While older trades are still being read the page says
+  so instead of showing a partial history as complete. Graduated tokens show the curve history up to graduation.
 
 ## External feeds
 

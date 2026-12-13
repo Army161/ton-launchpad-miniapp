@@ -196,3 +196,32 @@ Telegram; YouTube, Instagram and Facebook were removed from the form, the token 
 - Rejected: an off-chain JSON file (`uri`) with `social`/`websites` arrays, which some indexers read. It needs a host
   that stays up forever, and the token would then depend on that host; on-chain keys keep the token self-contained.
 
+
+## ADR-015 Trade history from the minter's TradeEvents, kept in Vercel Blob
+
+Decided 2026-12-13, on the founder's go ("Yea let's do it baby") for a real price chart and Activity feed on the
+Token Terminal. (ADR-014 is taken by the automatic STON.fi graduation on PR #19, not merged yet.)
+
+- Source: every curve trade already emits a TradeEvent external message from the token's minter with the trader,
+  side, TON, tokens, fees and the curve's real TON raised after the trade. Reading those (toncenter v3
+  `/transactions` on the minter) gives the full history with no contract change, and the emitted real TON raised
+  plus the running supply give the exact curve price after every trade.
+- Settlement by trace, never by balance deltas: a buy counts as settled only when the mint to the buyer's jetton
+  wallet succeeded in the same trace, a sell only when the minter's "Sell proceeds" payout reached the seller (a seller
+  who is also the creator or treasury gets a fee message on the same wallet, so a fee never counts); a finished trace without it
+  marks the trade failed, and an unfinished one leaves it pending. A failed trade stays on the chart because the
+  minter's curve state did move (SECURITY #45); Activity labels it Failed.
+- Storage: one JSON index per token in the project's existing Vercel Blob store (the one image uploads use), under
+  `trades/v1/<VERCEL_ENV>/<network>/`. Blob is already configured in every environment, needs no new account or
+  secret, and survives across serverless instances. Writes are conditional on the version read (create-only for a
+  token with no file yet), so two instances cannot interleave or overwrite each other; a lost write is harmless because indexing is idempotent and the next request merges what is
+  missing. The index is a cache of public chain data and can always be rebuilt.
+- Work per request: one indexing run per token per instance at a time, inside a 6 s toncenter budget; when the
+  history is longer than one run can read, the answer says `complete: false`, is not cached, and the page asks again
+  until it is complete. No cron, keeper or extra service.
+- Rejected: a database (a new service and secret for data the chain already holds; ADR-003 still stands for the
+  token list); an external indexer API such as tonapi (a third-party dependency and key for data we can read
+  ourselves); computing history from jetton balance changes (cannot tell trades from transfers); a cron indexer
+  (extra moving part; the page's own reads keep the index fresh).
+- Consequence: the first view of a token with a long history may show "Still reading older trades." for a few
+  refreshes. The token list (`/api/tokens`) is unchanged and still reads recent factory transactions.

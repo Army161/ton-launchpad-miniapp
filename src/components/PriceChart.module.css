@@ -1,0 +1,22 @@
+.chart { position: relative; display: flex; flex-direction: column; }
+.plot { position: relative; height: 190px; border-radius: 10px; touch-action: pan-y; cursor: crosshair; }
+.plot:focus-visible { outline: 2px solid var(--highlight); outline-offset: 2px; }
+.plot svg { display: block; overflow: visible; }
+
+.grid { stroke: var(--line); stroke-width: 1; shape-rendering: crispEdges; }
+.axis { fill: var(--text-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.line { fill: none; stroke: var(--highlight); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cross { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.dot { fill: var(--highlight); stroke: var(--panel); stroke-width: 2; }
+
+.tip {
+  position: absolute; transform: translateX(-50%); pointer-events: none;
+  display: flex; flex-direction: column; gap: 1px; padding: 6px 10px; border-radius: 8px;
+  border: 1px solid var(--line-strong); background: rgba(8, 14, 24, 0.94);
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.tip strong { font-size: 14px; color: var(--white); }
+
+@media (min-width: 1024px) {
+  .plot { height: 260px; }
+}
