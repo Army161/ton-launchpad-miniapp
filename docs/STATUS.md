@@ -18,7 +18,8 @@ until its pull request is merged on the founder's ask.
   chart placeholder is gone. A partial history is labelled "Still reading older trades.", never shown as complete.
 - Checks: `npm test` 410/410 (20 files; `tests/trades.test.ts` and `tests/trade-history.test.ts` include the real
   mainnet QRECON and TEST1 transactions as fixtures), `npm run lint` 0 errors, `npm run build` passes. Contracts
-  untouched. The preview's `/api/trades` against the live chain is the open live check (VERIFICATION, live gates).
+  untouched. Live check PASS 2026-12-13 19:29 UTC: the PR preview's `/api/trades` returned TEST1's 3 trades and
+  QRECON's 1 trade, all settled and complete, matching the chain (VERIFICATION, live gates).
 - Merging into `clawdbot-permanent` deploys production, so it waits on the founder's go.
 
 ## Bandana Edition redesign 2026-12-13 (branch `claude/project-thread-luudyi`, not merged)
