@@ -7,17 +7,19 @@ import { AppHeader, EmptyState, Segmented, SummaryRow } from '../components/ui';
 import { IconChart, IconExternal, IconPeople, IconReceipt, IconShield } from '../components/Icons';
 import { useToast } from '../context/ToastContext';
 import { useWallet } from '../context/WalletContext';
+import { PriceChart } from '../components/PriceChart';
+import { TradeFeed } from '../components/TradeFeed';
 import { useToken, type Token } from '../data/tokens';
 import { buildMigrateBody, MIGRATE_VALUE } from '../lib/contracts';
 import { CONFIG, explorerUrl, friendlyAddress, walletDisplayAddress } from '../lib/config';
 import { formatChange, formatTonPrice, formatUsdPrice } from '../lib/format';
 import { waitForToken } from '../lib/launchpadApi';
 import { LINK_LABELS } from '../lib/metadata';
+import { RANGES, type Metric, type Range } from '../lib/tradeHistory';
+import { useTrades, type TradesState } from '../lib/useTrades';
 import styles from './TokenDetail.module.css';
 
-type Metric = 'price' | 'mcap';
 type Tab = 'activity' | 'holders' | 'checks';
-const RANGES = ['1m', '5m', '15m', '1h'] as const;
 
 /** The Token Terminal: the token's real state, its graduation stage, and the way to trade it. */
 export function TokenDetail() {
@@ -28,6 +30,10 @@ export function TokenDetail() {
   const { token, status, live, checking, retry, apply } = useToken(id, undefined, { retryNotFound: launched });
   const [metric, setMetric] = useState<Metric>('price');
   const [tab, setTab] = useState<Tab>('activity');
+  const [range, setRange] = useState<Range>('5m');
+  // Indexed trades (ADR-015): only launchpad tokens have a curve to index; read again when the minter counts a trade.
+  const { state: trades, retry: retryTrades } = useTrades(id, token?.source === 'launchpad', token?.tradeCount);
+  const now = useNow(15_000);
   // A creator link the user tapped, waiting for them to confirm leaving the app.
   const [leaving, setLeaving] = useState<string | null>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
@@ -116,22 +122,25 @@ export function TokenDetail() {
             ]}
           />
 
-          <div className={styles.ranges} role="group" aria-label="Chart range (planned)">
-            {RANGES.map((r) => (
-              <button key={r} type="button" className="chip" disabled aria-describedby="chart-note">
-                {r}
-              </button>
-            ))}
-          </div>
+          {launchpad && (
+            <div className={styles.ranges} role="group" aria-label="Chart step">
+              {RANGES.map((r) => (
+                <button key={r} type="button" className="chip" aria-pressed={range === r} onClick={() => setRange(r)}>
+                  {r}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <section className={`panel ${styles.chart}`} aria-label="Price history">
-            <IconChart size={28} />
-            <p className={styles.chartTitle}>Price history</p>
-            <p id="chart-note" className={styles.chartText}>
-              Needs indexed trades, which this app does not collect yet. No chart is drawn rather than a made-up one.
-            </p>
-            <span className="planned">Planned</span>
-          </section>
+          <History
+            token={token}
+            trades={trades}
+            metric={metric}
+            range={range}
+            now={now}
+            onRetry={retryTrades}
+            dexscreenerUrl={dexscreenerUrl}
+          />
 
           <Segmented
             label="Token details"
@@ -145,15 +154,7 @@ export function TokenDetail() {
           />
 
           {tab === 'activity' && (
-            <EmptyState
-              icon={<IconReceipt size={22} />}
-              title="Trade feed not indexed yet"
-              text="Every buy and sell is on-chain. Until the trade indexer is built, read them on Tonviewer."
-            >
-              <a href={tonviewerUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
-                See transactions <IconExternal size={14} />
-              </a>
-            </EmptyState>
+            <Activity token={token} trades={trades} now={now} onRetry={retryTrades} tonviewerUrl={tonviewerUrl} />
           )}
           {tab === 'holders' && (
             <EmptyState
@@ -231,6 +232,165 @@ export function TokenDetail() {
         </div>
       )}
     </div>
+  );
+}
+
+/** The current time in unix seconds, ticking every `ms`, so the chart's last step and "5 min ago" stay current. */
+function useNow(ms: number): number {
+  const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Math.floor(Date.now() / 1000)), ms);
+    return () => clearInterval(timer);
+  }, [ms]);
+  return now;
+}
+
+/**
+ * The price-history panel. Drawn only from indexed curve trades; every other case says plainly why there is no line
+ * (not a launchpad token, still loading, could not read) instead of drawing one.
+ */
+function History({
+  token,
+  trades,
+  metric,
+  range,
+  now,
+  onRetry,
+  dexscreenerUrl,
+}: {
+  token: Token;
+  trades: TradesState;
+  metric: Metric;
+  range: Range;
+  now: number;
+  onRetry: () => void;
+  dexscreenerUrl: string;
+}) {
+  const label = metric === 'price' ? 'Price history' : 'Market cap history';
+  if (token.source !== 'launchpad') {
+    return (
+      <section className={`panel ${styles.chartEmpty}`} aria-label={label}>
+        <IconChart size={28} />
+        <p className={styles.chartTitle}>Trades on STON.fi</p>
+        <p className={styles.chartText}>This token was not launched here, so there is no curve history. DexScreener charts its pool.</p>
+        <a href={dexscreenerUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
+          Open DexScreener <IconExternal size={14} />
+        </a>
+      </section>
+    );
+  }
+  if (trades.status === 'loading') {
+    return (
+      <section className={`panel ${styles.chartEmpty}`} aria-label={label}>
+        <p className="loading-pulse" role="status">Reading trades…</p>
+      </section>
+    );
+  }
+  if (trades.status !== 'ok') {
+    return (
+      <section className={`panel ${styles.chartEmpty}`} aria-label={label}>
+        <IconChart size={28} />
+        <p className={styles.chartTitle}>{label}</p>
+        <p className={styles.chartText} role="status">
+          {trades.status === 'error' ? 'Could not read the trades just now.' : 'No trade history for this token.'} No line
+          is drawn rather than a made-up one.
+        </p>
+        {trades.status === 'error' && (
+          <button type="button" className="btn-ghost btn-sm" onClick={onRetry}>Try again</button>
+        )}
+      </section>
+    );
+  }
+  const { history, stale } = trades;
+  const notes: string[] = [];
+  if (stale) notes.push('Last read trades. Could not refresh just now.');
+  if (!history.complete) {
+    notes.push(`Still reading older trades: ${history.trades.length.toLocaleString('en-US')} of ${history.tradeCount.toLocaleString('en-US')} so far.`);
+  }
+  if (history.truncated) notes.push('Showing the newest 2,000 trades.');
+  if (history.complete && history.trades.length === 0) notes.push('No trades yet: the line is the launch price.');
+  if (token.graduated) notes.push('Bonding-curve trades only. After graduation, trades happen on STON.fi.');
+  return (
+    <section className={`panel ${styles.chart}`} aria-label={label}>
+      <div className={styles.chartHead}>
+        <p className={styles.chartTitle}>{label}</p>
+        <span className={styles.chartUnit}>TON · {range} steps</span>
+      </div>
+      {history.launchedAt == null && history.trades.length === 0 ? (
+        <p className={styles.chartText}>Reading the launch…</p>
+      ) : (
+        <PriceChart history={history} metric={metric} range={range} now={now} />
+      )}
+      {notes.map((n) => (
+        <p key={n} className={styles.chartNote}>{n}</p>
+      ))}
+      {stale && (
+        <button type="button" className="btn-ghost btn-sm" onClick={onRetry}>Try again</button>
+      )}
+    </section>
+  );
+}
+
+/** The Activity tab: the token's curve trades, newest first, read from the indexer. */
+function Activity({
+  token,
+  trades,
+  now,
+  onRetry,
+  tonviewerUrl,
+}: {
+  token: Token;
+  trades: TradesState;
+  now: number;
+  onRetry: () => void;
+  tonviewerUrl: string;
+}) {
+  const tonviewer = (
+    <a href={tonviewerUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary btn-sm">
+      See transactions <IconExternal size={14} />
+    </a>
+  );
+  if (token.source !== 'launchpad') {
+    return (
+      <EmptyState icon={<IconReceipt size={22} />} title="Trades on STON.fi" text="This token was not launched here. Tonviewer lists its transactions.">
+        {tonviewer}
+      </EmptyState>
+    );
+  }
+  if (trades.status === 'loading') return <p className="loading-pulse" role="status">Reading trades…</p>;
+  if (trades.status !== 'ok') {
+    return (
+      <EmptyState
+        icon={<IconReceipt size={22} />}
+        title={trades.status === 'error' ? 'Could not read the trades just now' : 'No trade history for this token'}
+        text="Every buy and sell is on-chain, so Tonviewer lists them too."
+      >
+        {trades.status === 'error' && <button type="button" className="btn-ghost btn-sm" onClick={onRetry}>Try again</button>}
+        {tonviewer}
+      </EmptyState>
+    );
+  }
+  const { history } = trades;
+  if (history.trades.length === 0) {
+    return (
+      <EmptyState
+        icon={<IconReceipt size={22} />}
+        title={history.complete ? 'No trades yet' : 'Reading trades…'}
+        text={history.complete ? 'The first buy will show here.' : 'The first trades are on their way.'}
+      >
+        {tonviewer}
+      </EmptyState>
+    );
+  }
+  return (
+    <section className="panel" aria-label="Activity">
+      <TradeFeed trades={history.trades} symbol={token.ticker} now={now} />
+      <p className={styles.chartNote}>
+        {history.complete ? `${history.tradeCount.toLocaleString('en-US')} curve trades.` : 'Still reading older trades.'}{' '}
+        Amounts are TON in or out of the curve, before the 2% fee.
+      </p>
+      <div className={styles.links}>{tonviewer}</div>
+    </section>
   );
 }
 

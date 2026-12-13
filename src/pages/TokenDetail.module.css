@@ -12,7 +12,11 @@
 .ranges { display: flex; gap: 8px; }
 .ranges > .chip, .ranges > :global(.chip) { flex: 1; }
 
-.chart {
+.chart { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.chartHead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.chartUnit { font-size: 12px; color: var(--text-dim); font-variant-numeric: tabular-nums; }
+.chartNote { font-size: 12px; color: var(--muted); }
+.chartEmpty {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
   min-height: 170px; text-align: center; color: var(--muted);
   background-image:
@@ -67,5 +71,5 @@
   .side { position: sticky; top: 24px; }
   .actions { position: static; }
   .big { font-size: 40px; }
-  .chart { min-height: 260px; }
+  .chartEmpty { min-height: 260px; }
 }

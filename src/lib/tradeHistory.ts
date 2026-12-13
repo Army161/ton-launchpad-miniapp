@@ -1,0 +1,175 @@
+/**
+ * Turns the indexed trades from /api/trades into what the Token Terminal draws: the curve price (or market cap) over
+ * time, sampled per range bucket, and the rows of the Activity feed. Every value comes from the minter's own TradeEvent
+ * (its TON reserve after the trade) and the supply the trades add up to; nothing is estimated (ADR-015).
+ */
+import { VIRTUAL_TON, VIRTUAL_TOKENS } from './contracts';
+
+/** One indexed trade as /api/trades sends it (api/_lib/trades.ts TradeView). Amounts are nano strings. */
+export type TradeRow = {
+  hash: string;
+  lt: string;
+  /** Unix seconds. */
+  at: number;
+  trader: string;
+  isBuy: boolean;
+  /** TON paid for a buy; TON taken from the curve before fees for a sell. */
+  ton: string;
+  tokens: string;
+  creatorFee: string;
+  platformFee: string;
+  referrerFee: string;
+  /** The curve's real TON after the trade. */
+  realTonRaised: string;
+  /** settled: the tokens or TON reached the trader; pending: still on its way; failed: it bounced. */
+  status: 'settled' | 'pending' | 'failed';
+  /** Supply the curve had sold after this trade. */
+  supplyAfter: string;
+};
+
+export type TradeHistory = {
+  /** Ascending by logical time. */
+  trades: TradeRow[];
+  /** When the token was launched (unix seconds); null if that transaction has not been read yet. */
+  launchedAt: number | null;
+  /** The minter's own trade count. */
+  tradeCount: number;
+  /** False while the API has not read every trade the minter counts yet. */
+  complete: boolean;
+  /** True when older trades were left out of the answer (only the newest are sent). */
+  truncated: boolean;
+};
+
+export type Range = '1m' | '5m' | '15m' | '1h';
+export const RANGES: readonly Range[] = ['1m', '5m', '15m', '1h'];
+export const RANGE_SECONDS: Record<Range, number> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 };
+/** The chart shows at most this many buckets, so a range is also a zoom: 1m covers 2 hours, 1h covers 5 days. */
+export const MAX_BUCKETS = 120;
+
+/** Total supply every launchpad token has, in whole tokens: market cap is price times this. */
+const TOTAL_SUPPLY_TOKENS = 1e9;
+
+/** The curve's price at launch, before any trade: 30 TON virtual against 1B tokens. */
+export const LAUNCH_PRICE_TON = Number(VIRTUAL_TON) / Number(VIRTUAL_TOKENS);
+
+/**
+ * The curve's spot price right after `t`, in TON per token: (30 TON + real TON) / (1B tokens - sold supply). Every
+ * trade counts, a bounced one too, because the minter's reserves moved when it emitted the event either way.
+ */
+export function priceAfter(t: Pick<TradeRow, 'realTonRaised' | 'supplyAfter'>): number {
+  const virtualTokens = VIRTUAL_TOKENS - BigInt(t.supplyAfter);
+  if (virtualTokens <= 0n) return 0;
+  return Number(VIRTUAL_TON + BigInt(t.realTonRaised)) / Number(virtualTokens);
+}
+
+export type Metric = 'price' | 'mcap';
+
+/** One point of the line: the value at time `t` (unix seconds) and the bucket it closes. */
+export type ChartPoint = {
+  t: number;
+  value: number;
+  /** The bucket this point closes, [from, to); null for the opening point. */
+  bucket: { from: number; to: number } | null;
+  /** Trades inside that bucket. */
+  trades: number;
+};
+
+/**
+ * The line for one range: an opening point at the start of the window, then one point per bucket at the bucket's end
+ * (or now, for the bucket still running) carrying the price after the last trade before it. A step drawn "after" each
+ * point never shows a price before it happened. Empty when the launch time is unknown and there are no trades.
+ */
+export function chartPoints(history: Pick<TradeHistory, 'trades' | 'launchedAt'>, range: Range, metric: Metric, now: number): ChartPoint[] {
+  const { trades } = history;
+  const start = history.launchedAt ?? trades[0]?.at;
+  if (start == null) return [];
+  const step = RANGE_SECONDS[range];
+  const lastBucket = Math.floor(now / step) * step;
+  const firstBucket = Math.max(Math.floor(start / step) * step, lastBucket - (MAX_BUCKETS - 1) * step);
+  const scale = metric === 'mcap' ? TOTAL_SUPPLY_TOKENS : 1;
+
+  // The price going into the window: after the last trade before it, or the launch price.
+  let i = 0;
+  let price = LAUNCH_PRICE_TON;
+  while (i < trades.length && trades[i].at < firstBucket) price = priceAfter(trades[i++]);
+
+  const points: ChartPoint[] = [{ t: Math.max(firstBucket, Math.min(start, now)), value: price * scale, bucket: null, trades: 0 }];
+  for (let from = firstBucket; from <= lastBucket; from += step) {
+    const to = from + step;
+    let count = 0;
+    while (i < trades.length && trades[i].at < to) {
+      price = priceAfter(trades[i++]);
+      count++;
+    }
+    points.push({ t: Math.min(to, now), value: price * scale, bucket: { from, to }, trades: count });
+  }
+  return points;
+}
+
+/** Round axis ticks covering [min, max]; for a flat line, a small band around its value. */
+export function niceTicks(min: number, max: number, count = 4): number[] {
+  if (!(Number.isFinite(min) && Number.isFinite(max))) return [];
+  if (max < min) [min, max] = [max, min];
+  if (max === min) {
+    const pad = Math.abs(min) * 0.05 || 1e-12;
+    min -= pad;
+    max += pad;
+  }
+  const raw = (max - min) / Math.max(1, count - 1);
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const unit = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? 10 * mag;
+  const lo = Math.floor(min / unit) * unit;
+  const hi = Math.ceil(max / unit) * unit;
+  const ticks: number[] = [];
+  // Rounded to the unit's precision so 0.1 + 0.2 style drift never prints.
+  const digits = Math.max(0, -Math.floor(Math.log10(unit)) + 2);
+  for (let v = lo; v <= hi + unit / 2; v += unit) ticks.push(Number(v.toFixed(Math.min(digits, 20))));
+  return ticks;
+}
+
+/** A value on the chart's axis or readout: short scientific form for tiny prices, compact for big caps. */
+export function formatAxisValue(v: number, digits = 3): string {
+  if (v === 0) return '0';
+  const a = Math.abs(v);
+  if (a < 0.001) return v.toExponential(digits - 1);
+  if (a < 1000) return Number(v.toPrecision(digits)).toString();
+  if (a < 1e6) return `${Number((v / 1e3).toPrecision(digits))}K`;
+  return `${Number((v / 1e6).toPrecision(digits))}M`;
+}
+
+/**
+ * Labels for a set of ticks, with just enough precision that no two read the same: tiny curve prices often differ
+ * only in the fourth significant digit.
+ */
+export function tickLabels(ticks: number[]): string[] {
+  for (let digits = 3; digits <= 8; digits++) {
+    const labels = ticks.map((v) => formatAxisValue(v, digits));
+    if (new Set(labels).size === labels.length) return labels;
+  }
+  return ticks.map((v) => formatAxisValue(v, 8));
+}
+
+/** Nano amount to a short number: 0.1, 1,234.5, 3.27M. */
+export function formatNano(nano: string, maxFraction = 4): string {
+  const v = Number(BigInt(nano)) / 1e9;
+  if (v >= 1e6) return `${Number((v / 1e6).toPrecision(3))}M`;
+  if (v >= 1e4) return Math.round(v).toLocaleString('en-US');
+  return v.toLocaleString('en-US', { maximumFractionDigits: maxFraction });
+}
+
+/** "just now", "5 min ago", "3 h ago", then the date. */
+export function timeAgo(at: number, now: number): string {
+  const s = Math.max(0, now - at);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(at * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+/** Tonviewer page of a transaction; the API sends its hash in base64, Tonviewer takes hex. */
+export function txExplorerUrl(hashBase64: string, network: 'mainnet' | 'testnet'): string {
+  const bin = atob(hashBase64.replace(/-/g, '+').replace(/_/g, '/'));
+  let hex = '';
+  for (let k = 0; k < bin.length; k++) hex += bin.charCodeAt(k).toString(16).padStart(2, '0');
+  return `https://${network === 'testnet' ? 'testnet.' : ''}tonviewer.com/transaction/${hex}`;
+}

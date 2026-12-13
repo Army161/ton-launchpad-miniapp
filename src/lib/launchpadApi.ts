@@ -1,4 +1,5 @@
 /** Client for the app's own /api endpoints. Failures resolve to an 'error' result, never throw. */
+import type { TradeHistory } from './tradeHistory';
 
 export type TokenView = {
   address: string;
@@ -105,4 +106,29 @@ export async function waitForToken(
     if (l.status === 'ok' && done(l)) return l;
   }
   return null;
+}
+
+/** A token's indexed trades (ADR-015). 'not-found': not a launchpad token; 'error': no answer or the chain was unreadable. */
+export type TradesLookup = ({ status: 'ok' } & TradeHistory) | { status: 'not-found' } | { status: 'error' };
+
+export async function fetchTrades(address: string): Promise<TradesLookup> {
+  try {
+    return await withinTimeout<TradesLookup>(async (signal) => {
+      const res = await fetch(`/api/trades?address=${encodeURIComponent(address)}`, { signal });
+      if (res.status === 404 || res.status === 400) return { status: 'not-found' };
+      if (!res.ok) return { status: 'error' };
+      const data = (await res.json()) as Partial<TradeHistory>;
+      if (!Array.isArray(data.trades)) return { status: 'error' };
+      return {
+        status: 'ok',
+        trades: data.trades,
+        launchedAt: typeof data.launchedAt === 'number' ? data.launchedAt : null,
+        tradeCount: typeof data.tradeCount === 'number' ? data.tradeCount : data.trades.length,
+        complete: data.complete === true,
+        truncated: data.truncated === true,
+      };
+    });
+  } catch {
+    return { status: 'error' };
+  }
 }
