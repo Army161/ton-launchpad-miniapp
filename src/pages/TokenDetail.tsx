@@ -386,7 +386,9 @@ function Activity({
     <section className="panel" aria-label="Activity">
       <TradeFeed trades={history.trades} symbol={token.ticker} now={now} />
       <p className={styles.chartNote}>
-        {history.complete ? `${history.tradeCount.toLocaleString('en-US')} curve trades.` : 'Still reading older trades.'}{' '}
+        {history.complete
+          ? `${history.tradeCount.toLocaleString('en-US')} curve ${history.tradeCount === 1 ? 'trade' : 'trades'}.`
+          : 'Still reading older trades.'}{' '}
         Amounts are TON in or out of the curve, before the 2% fee.
       </p>
       <div className={styles.links}>{tonviewer}</div>

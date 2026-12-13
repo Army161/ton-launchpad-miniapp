@@ -120,6 +120,10 @@ describe('feed formatting', () => {
     expect(formatNano('100000000')).toBe('0.1');
     expect(formatNano('1960000000')).toBe('1.96');
     expect(formatNano('61326658322903629')).toBe('61.3M');
+    // TEST1's real second sell paid out 3 nanoTON: never shown as 0.
+    expect(formatNano('3')).toBe('<0.0001');
+    expect(formatNano('3', 2)).toBe('<0.01');
+    expect(formatNano('0')).toBe('0');
   });
 
   it('timeAgo says how long ago, then the date after a day', () => {

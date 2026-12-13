@@ -154,6 +154,8 @@ export function formatNano(nano: string, maxFraction = 4): string {
   const v = Number(BigInt(nano)) / 1e9;
   if (v >= 1e6) return `${Number((v / 1e6).toPrecision(3))}M`;
   if (v >= 1e4) return Math.round(v).toLocaleString('en-US');
+  const smallest = 10 ** -maxFraction;
+  if (v > 0 && v < smallest) return `<${smallest.toFixed(maxFraction)}`; // a real amount never reads as 0
   return v.toLocaleString('en-US', { maximumFractionDigits: maxFraction });
 }
 
