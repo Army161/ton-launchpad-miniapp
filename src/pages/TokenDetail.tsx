@@ -15,7 +15,7 @@ import { CONFIG, explorerUrl, friendlyAddress, walletDisplayAddress } from '../l
 import { formatChange, formatTonPrice, formatUsdPrice } from '../lib/format';
 import { waitForToken } from '../lib/launchpadApi';
 import { LINK_LABELS } from '../lib/metadata';
-import { RANGES, type Metric, type Range } from '../lib/tradeHistory';
+import { newerTradeCount, RANGES, type Metric, type Range } from '../lib/tradeHistory';
 import { useTrades, type TradesState } from '../lib/useTrades';
 import styles from './TokenDetail.module.css';
 
@@ -33,6 +33,12 @@ export function TokenDetail() {
   const [range, setRange] = useState<Range>('5m');
   // Indexed trades (ADR-015): only launchpad tokens have a curve to index; read again when the minter counts a trade.
   const { state: trades, retry: retryTrades } = useTrades(id, token?.source === 'launchpad', token?.tradeCount);
+  // Someone else traded since the token was read: the chart has the trade, so look the token up again for its price.
+  // Keyed on the history's count, so one newer count asks once.
+  const newerCount = trades.status === 'ok' ? newerTradeCount(trades.history, token?.tradeCount) : null;
+  useEffect(() => {
+    if (newerCount != null) retry();
+  }, [newerCount]); // eslint-disable-line react-hooks/exhaustive-deps
   const now = useNow(15_000);
   // A creator link the user tapped, waiting for them to confirm leaving the app.
   const [leaving, setLeaving] = useState<string | null>(null);

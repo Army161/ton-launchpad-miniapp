@@ -40,6 +40,16 @@ export type TradeHistory = {
   truncated: boolean;
 };
 
+/**
+ * The trade count of a complete history that counts more trades than the token the page shows, or null. A non-null
+ * answer means the token (its price, its reserves) is older than the trades: look it up again. A history still
+ * catching up never counts as newer, so it cannot replace a token read after it.
+ */
+export function newerTradeCount(history: TradeHistory, tokenTradeCount: number | null | undefined): number | null {
+  if (!history.complete || tokenTradeCount == null) return null;
+  return history.tradeCount > tokenTradeCount ? history.tradeCount : null;
+}
+
 export type Range = '1m' | '5m' | '15m' | '1h';
 export const RANGES: readonly Range[] = ['1m', '5m', '15m', '1h'];
 export const RANGE_SECONDS: Record<Range, number> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600 };
@@ -107,13 +117,28 @@ export function chartPoints(
   for (let from = firstBucket; from <= lastBucket; from += step) {
     const to = from + step;
     let count = 0;
-    while (i < trades.length && trades[i].at < to) {
+    // A trade stamped after `now` (this device's clock runs behind the chain's) waits for a later redraw rather than
+    // landing in the newest bucket ahead of its time.
+    while (i < trades.length && trades[i].at < to && trades[i].at <= now) {
       price = priceAfter(trades[i++]);
       count++;
     }
     points.push({ t: Math.min(to, now), value: price * scale, bucket: { from, to }, trades: count });
   }
   return points;
+}
+
+/**
+ * Evenly spaced times across [t0, t1], rounded to whole minutes. Ticks that rounding pushes outside the span, or onto
+ * a minute another tick already has, are dropped, so a short span gets fewer ticks (none under a minute).
+ */
+export function timeTicks(t0: number, t1: number, count: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = Math.round((t0 + ((t1 - t0) * (i + 0.5)) / count) / 60) * 60;
+    if (t >= t0 && t <= t1 && !out.includes(t)) out.push(t);
+  }
+  return out;
 }
 
 /** Round axis ticks covering [min, max]; for a flat line, a small band around its value. */

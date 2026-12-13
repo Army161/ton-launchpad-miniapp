@@ -29,18 +29,21 @@ export type TradesResponse = {
 
 const store: TradeStore = blobTradeStore();
 /** One indexing run per token at a time on this instance; concurrent requests share its result. */
-const inFlight = new Map<string, Promise<Omit<TradesResponse, 'tradeCount'>>>();
+const inFlight = new Map<string, Promise<IndexResult>>();
+
+/** One indexing run's answer; `indexed` is how many trades the index holds, so each request can judge it. */
+type IndexResult = Omit<TradesResponse, 'tradeCount'> & { indexed: number };
 
 async function indexToken(
   address: Address,
   liveTradeCount: number,
   deps: { store: TradeStore; source: TradeSource; network: string },
-): Promise<Omit<TradesResponse, 'tradeCount'>> {
+): Promise<IndexResult> {
   const stored = await deps.store.load(address, deps.network);
   const run = await updateIndex(stored.index, address, liveTradeCount, deps.source, friendlyAddress);
   if (run.changed) await deps.store.save({ ...stored, index: run.index }, deps.network);
   const { trades, truncated } = tradeViews(run.index);
-  return { trades, launchedAt: run.index.launchedAt, complete: run.complete, truncated };
+  return { trades, launchedAt: run.index.launchedAt, complete: run.complete, truncated, indexed: run.index.trades.length };
 }
 
 /** Exposed for tests: the handler with its store and toncenter source swapped. */
@@ -68,7 +71,14 @@ export function tradesHandler(deps: { store: TradeStore; source: () => TradeSour
         }).finally(() => inFlight.delete(key));
         inFlight.set(key, pending);
       }
-      const body: TradesResponse = { ...(await pending), tradeCount: token.tradeCount };
+      const { indexed, ...result } = await pending;
+      // A request that joined a run started for a smaller trade count is complete only if the run's index covers
+      // the trade count this request read.
+      const body: TradesResponse = {
+        ...result,
+        complete: result.complete && indexed >= token.tradeCount,
+        tradeCount: token.tradeCount,
+      };
 
       // A caught-up answer may be shared for a few seconds; one still catching up is not cached, so the next
       // request carries the backfill on.

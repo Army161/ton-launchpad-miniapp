@@ -5,6 +5,7 @@ import {
   niceTicks,
   RANGE_SECONDS,
   tickLabels,
+  timeTicks,
   type ChartPoint,
   type Metric,
   type Range,
@@ -160,14 +161,4 @@ function timeLabel(t: number, span: number): string {
   const d = new Date(t * 1000);
   if (span > 2 * 86400) return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
   return clock(t);
-}
-
-/** Evenly spaced times across [t0, t1], rounded to whole minutes. */
-function timeTicks(t0: number, t1: number, count: number): number[] {
-  const out: number[] = [];
-  for (let i = 0; i < count; i++) {
-    const t = t0 + ((t1 - t0) * (i + 0.5)) / count;
-    out.push(Math.round(t / 60) * 60);
-  }
-  return out;
 }

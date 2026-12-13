@@ -298,6 +298,8 @@ export type TradeSource = {
   transactions(account: Address, startLt: bigint, limit: number): Promise<V3Transaction[]>;
   /** Traces by id; ids toncenter does not know are left out. */
   traces(ids: string[]): Promise<V3Trace[]>;
+  /** Traces that contain any of these transaction hashes; hashes toncenter does not know are left out. */
+  tracesByTx(hashes: string[]): Promise<V3Trace[]>;
 };
 
 export const PAGE_SIZE = 100;
@@ -345,6 +347,19 @@ export async function updateIndex(
       }
       if (mergeTrades(index, fresh) > 0) changed = true;
       if (page.length < PAGE_SIZE) break; // read up to the newest transaction toncenter has
+    }
+
+    // A trade read before toncenter assigned its trace has no trace id; find its trace by the trade's own hash.
+    const untraced = index.trades.filter((t) => t.status === 'pending' && !t.traceId);
+    for (let i = 0; i < untraced.length; i += TRACE_BATCH) {
+      const batch = untraced.slice(i, i + TRACE_BATCH);
+      const traces = await source.tracesByTx(batch.map((t) => t.hash));
+      for (const trade of batch) {
+        const trace = traces.find((t) => findNode(t.trace, trade.hash));
+        if (!trace) continue;
+        trade.traceId = trace.trace_id;
+        changed = true;
+      }
     }
 
     const pending = index.trades.filter((t) => t.status === 'pending' && t.traceId);
@@ -434,8 +449,22 @@ export function toncenterTradeSource(network: 'mainnet' | 'testnet'): TradeSourc
     },
     async traces(ids) {
       if (ids.length === 0) return [];
+      // toncenter returns 10 traces unless told otherwise; ask for one per id.
       const data = await session.call((c) =>
-        c.get<{ traces?: V3Trace[] }>('/traces', ids.map((id) => ['trace_id', id] as [string, string])),
+        c.get<{ traces?: V3Trace[] }>('/traces', [
+          ...ids.map((id) => ['trace_id', id] as [string, string]),
+          ['limit', String(ids.length)],
+        ]),
+      );
+      return Array.isArray(data.traces) ? data.traces : [];
+    },
+    async tracesByTx(hashes) {
+      if (hashes.length === 0) return [];
+      const data = await session.call((c) =>
+        c.get<{ traces?: V3Trace[] }>('/traces', [
+          ...hashes.map((h) => ['tx_hash', h] as [string, string]),
+          ['limit', String(hashes.length)],
+        ]),
       );
       return Array.isArray(data.traces) ? data.traces : [];
     },

@@ -213,8 +213,8 @@ Token Terminal. (ADR-014 is taken by the automatic STON.fi graduation on PR #19,
   minter's curve state did move (SECURITY #45); Activity labels it Failed.
 - Storage: one JSON index per token in the project's existing Vercel Blob store (the one image uploads use), under
   `trades/v1/<VERCEL_ENV>/<network>/`. Blob is already configured in every environment, needs no new account or
-  secret, and survives across serverless instances. Writes are conditional on the version read, so two instances
-  cannot interleave; a lost write is harmless because indexing is idempotent and the next request merges what is
+  secret, and survives across serverless instances. Writes are conditional on the version read (create-only for a
+  token with no file yet), so two instances cannot interleave or overwrite each other; a lost write is harmless because indexing is idempotent and the next request merges what is
   missing. The index is a cache of public chain data and can always be rebuilt.
 - Work per request: one indexing run per token per instance at a time, inside a 6 s toncenter budget; when the
   history is longer than one run can read, the answer says `complete: false`, is not cached, and the page asks again

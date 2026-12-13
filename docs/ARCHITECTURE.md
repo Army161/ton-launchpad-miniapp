@@ -77,11 +77,16 @@ time) and TradeEvent (`0x4c500102`: trader, side, TON, tokens, fees, real TON ra
 settled by its trace (`/traces`, 20 per call): a buy when the minter's `internal_transfer` (`0x178d4519`) to the
 buyer's jetton wallet succeeded, a sell when the minter's "Sell proceeds" comment message to the seller succeeded (not
 a "Creator fee"/"Platform fee" message, which a creator or treasury seller also receives); failed when a finished trace has neither;
-pending until the trace finishes. One run per request reads within a 6 s budget, using the same spaced, retried
+pending until the trace finishes. A trade read before toncenter assigned its trace (`trace_id` empty) has its trace
+looked up by the trade's own hash (`/traces?tx_hash=`) on a later run; every `/traces` call asks for as many traces as
+it names (`limit`), since toncenter returns 10 by default. One run per request reads within a 6 s budget, using the same spaced, retried
 session as the v2 reads, stops once the index has as many trades as the minter's live `tradeCount`, and otherwise
 answers with `complete: false` so the next request carries on. `api/_lib/tradeStore.ts` keeps the index as one JSON
 file per token in Vercel Blob at `trades/v1/<VERCEL_ENV>/<network>/<wc>_<hash>.json`, read past the CDN and written
-only if the version read is still current (`ifMatch`); a lost race is dropped because indexing is idempotent. Without
+only if the version read is still current (`ifMatch`), or, for a token with no file yet, only if the file still does
+not exist (`allowOverwrite: false`); a lost race is dropped because indexing is idempotent. Requests that join an
+indexing run already in progress on the instance are answered `complete` only if that run's index holds as many
+trades as the trade count each of them read. Without
 `BLOB_READ_WRITE_TOKEN` the index lives in instance memory. Supply after each trade is the running sum of tokens
 bought minus sold, exactly how the minter keeps `totalSupply`.
 
@@ -150,7 +155,11 @@ Without a key it reads about 5 known tokens or 2 new ones per refresh, so a fres
   count changes, every 8 s while the API is catching up and every 20 s once complete; `lib/tradeHistory.ts` turns the
   trades into chart points (price after each trade = (30 TON + real TON raised) / (1B − supply), market cap = price ×
   1B, the window's first price carried in from the last earlier trade) and feed rows; `components/PriceChart.tsx`
-  (inline SVG, Price and Market cap tabs, 1m / 5m / 15m / 1h) and `components/TradeFeed.tsx` draw them.
+  (inline SVG, Price and Market cap tabs, 1m / 5m / 15m / 1h) and `components/TradeFeed.tsx` draw them. The chart
+  leaves out trades stamped after this device's clock (a clock behind the chain's) and drops time ticks that
+  rounding pushes outside the window or onto the same minute. When a complete history counts more trades than the
+  token the page shows, TokenDetail looks the token up again so the headline price matches the chart
+  (`newerTradeCount`); a history still catching up never does.
 - In the notes below, "Buy and Sell" means the two modes of QuickTrade and "My Tokens" means Portfolio.
 - When `/api/tokens` cannot be loaded, Home says "Could not load tokens. Try again shortly." with a Try again button
   (and fetches once more after 5 s by itself), never "No launchpad tokens yet". A `partial` list gets the line "Some

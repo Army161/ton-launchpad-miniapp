@@ -5,11 +5,14 @@ import {
   MAX_BUCKETS,
   chartPoints,
   formatNano,
+  newerTradeCount,
   niceTicks,
   priceAfter,
   tickLabels,
   timeAgo,
+  timeTicks,
   txExplorerUrl,
+  type TradeHistory,
   type TradeRow,
 } from '../src/lib/tradeHistory';
 
@@ -79,6 +82,15 @@ describe('chartPoints', () => {
     expect(points).toHaveLength(MAX_BUCKETS + 1);
     expect(points[0].value).toBe(priceAfter(BUY));
     expect(points.every((p) => p.trades === 0)).toBe(true);
+  });
+
+  it('leaves out a trade stamped after now when this clock runs behind the chain', () => {
+    const minute = Math.floor(BUY_AT / 60) * 60;
+    const ahead = { trades: [{ ...BUY, at: minute + 30 }], launchedAt: minute - 600 };
+    const points = chartPoints(ahead, '1m', 'price', minute + 10);
+    expect(points.every((p) => p.trades === 0 && p.value === LAUNCH_PRICE_TON)).toBe(true);
+    // Once the clock passes the trade it is drawn.
+    expect(chartPoints(ahead, '1m', 'price', minute + 40).at(-1)).toMatchObject({ trades: 1, value: priceAfter(BUY) });
   });
 
   it('scales market cap by the 1B supply', () => {
@@ -174,5 +186,49 @@ describe('fetchTrades', () => {
   it('never claims completeness the API did not state', async () => {
     stub(200, { trades: [] });
     expect(await fetchTrades('a')).toMatchObject({ status: 'ok', launchedAt: null, tradeCount: 0, complete: false, truncated: false });
+  });
+});
+
+describe('timeTicks', () => {
+  it('spreads ticks over a long span on whole minutes', () => {
+    expect(timeTicks(0, 3600, 5)).toEqual([360, 1080, 1800, 2520, 3240]);
+  });
+
+  it('never repeats a minute or leaves the span on a short one', () => {
+    const t0 = 6000 + 10;
+    const ticks = timeTicks(t0, t0 + 180, 5);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks.every((t) => t >= t0 && t <= t0 + 180 && t % 60 === 0)).toBe(true);
+    expect(ticks).toEqual([6060, 6120, 6180]);
+  });
+
+  it('gives no tick to a span with no whole minute in it', () => {
+    expect(timeTicks(6010, 6050, 3)).toEqual([]);
+  });
+});
+
+describe('newerTradeCount', () => {
+  const history = (tradeCount: number, complete: boolean): TradeHistory => ({
+    trades: [], launchedAt: LAUNCH, tradeCount, complete, truncated: false,
+  });
+
+  it('asks for the token again when a complete history counts a trade the token does not', () => {
+    // QRECON: the page read the token at 1 trade, then someone bought and the indexer has both.
+    expect(newerTradeCount(history(2, true), 1)).toBe(2);
+  });
+
+  it('leaves the token alone when the history counts the same trades or fewer', () => {
+    expect(newerTradeCount(history(3, true), 3)).toBeNull();
+    // The token was read after the history: it is the newer of the two.
+    expect(newerTradeCount(history(3, true), 4)).toBeNull();
+  });
+
+  it('never lets a history still catching up stand in for a newer token', () => {
+    expect(newerTradeCount(history(5, false), 3)).toBeNull();
+  });
+
+  it('does nothing while the token has no trade count', () => {
+    expect(newerTradeCount(history(2, true), null)).toBeNull();
+    expect(newerTradeCount(history(2, true), undefined)).toBeNull();
   });
 });

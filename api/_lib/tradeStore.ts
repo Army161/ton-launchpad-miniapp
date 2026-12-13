@@ -103,7 +103,9 @@ export function blobTradeStore(
           addRandomSuffix: false,
           contentType: 'application/json',
           cacheControlMaxAge: 60,
-          ...(stored.etag ? { ifMatch: stored.etag } : { allowOverwrite: true }),
+          // With no ETag the file did not exist when it was read: create it only if it still does not, so two
+          // instances that both started empty cannot overwrite each other.
+          ...(stored.etag ? { ifMatch: stored.etag } : { allowOverwrite: false }),
         });
         memory.set(path, { index: cloneIndex(stored.index), etag: result.etag ?? null });
       } catch (err) {
