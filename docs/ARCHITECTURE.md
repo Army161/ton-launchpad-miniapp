@@ -59,13 +59,36 @@ liquidity goes to the liquidity manager, which seeds manually with `graduate.ts 
 | `POST /api/auth/telegram` | verifies `initData`, returns a 24 h JWT and the Telegram profile |
 | `GET /api/tokens` | lists launches found in the factory's transactions, newest first; every token is proven to come from our factory (address re-derived from `(factory, creator, salt)`). Cached for 20 s in memory and 15 s at the edge. A token a refresh does not read (no time left, or the read failed) is shown as last read on that instance, but once a read of that refresh failed (or none could start) only if that was in the last 30 minutes; a token never read there, or not in that time, is left out and the list says `partial: true`, and then (or while a launch of the last minute still reads as not deployed) the list is cached for only 5 s (`s-maxage=5`). One refresh at a time per instance. If the factory's transactions cannot be read, the last list is served again for 5 s as long as it was read in the last 5 minutes; after that, or with no list yet, 503 with `Retry-After` |
 | `GET /api/tokens/:address[?holder=]` | live curve state and optionally the holder's balance, never cached. 404 only when the chain answers that the address is not one of our tokens; 503 with `Retry-After` and `no-store` when toncenter cannot be read. When only the balance cannot be read, 200 with the token and no `balance` |
+| `GET /api/trades?address=` | the token's indexed curve trades, oldest first, each with the supply after it, plus `launchedAt`, the live `tradeCount`, `complete` and `truncated` (newest 2,000 returned; ADR-015). 404 when the chain says the address is not our token; 503 with `Retry-After` when the token cannot be read. Cached 5 s at the edge once complete; `no-store` while still catching up. Runs up to 30 s (`vercel.json`) |
 | `POST /api/metadata/upload` | authenticated image upload to Vercel Blob (503 if Blob is not enabled): PNG, JPEG, WebP or GIF up to 2 MB whose first bytes match the declared type, 10 per user and 300 in total per UTC day (429 beyond) |
 | `GET /api/image/generate` | what the Create page may offer: `enabled`, the models, the per-user daily number, the prompt length. No session, reads nothing |
 | `POST /api/image/generate` | authenticated AI token image (ADR-012): `{prompt, model?}` → one image from Vercel AI Gateway → 512 px JPEG in Vercel Blob → `{uri, model, remaining}`. 400 bad prompt or model, 422 the provider refused the prompt, 429 daily limit or the 8 s pause, 503 switched off or the gateway cannot serve (no credits, down). Runs up to 60 s (`vercel.json`) |
 | `GET /api/image/selftest` | preview-only end-to-end check of the generator, 404 without the `IMAGE_SELFTEST` key (SECURITY #29) |
 | `GET /api/health` | configuration presence flags only, incl. `imageUploadConfigured` and `imageGenerationConfigured` |
 
-There is no database: the chain is the source of truth for tokens, and sessions are stateless (ADR-003).
+There is no database: the chain is the source of truth for tokens, and sessions are stateless (ADR-003). The one
+stored derivative is the trade index of `/api/trades` (below), which can always be rebuilt from the chain.
+
+### Trade index (ADR-015)
+
+`api/_lib/trades.ts` reads a minter's transactions from toncenter v3 (`/transactions`, ascending from the stored
+logical time, 100 per page) and parses the external messages it emitted: TokenLaunched (`0x4c500101`, the launch
+time) and TradeEvent (`0x4c500102`: trader, side, TON, tokens, fees, real TON raised after the trade). Each trade is
+settled by its trace (`/traces`, 20 per call): a buy when the minter's `internal_transfer` (`0x178d4519`) to the
+buyer's jetton wallet succeeded, a sell when the minter's "Sell proceeds" comment message to the seller succeeded (not
+a "Creator fee"/"Platform fee" message, which a creator or treasury seller also receives); failed when a finished trace has neither;
+pending until the trace finishes. A trade read before toncenter assigned its trace (`trace_id` empty) has its trace
+looked up by the trade's own hash (`/traces?tx_hash=`) on a later run; every `/traces` call asks for as many traces as
+it names (`limit`), since toncenter returns 10 by default. One run per request reads within a 6 s budget, using the same spaced, retried
+session as the v2 reads, stops once the index has as many trades as the minter's live `tradeCount`, and otherwise
+answers with `complete: false` so the next request carries on. `api/_lib/tradeStore.ts` keeps the index as one JSON
+file per token in Vercel Blob at `trades/v1/<VERCEL_ENV>/<network>/<wc>_<hash>.json`, read past the CDN and written
+only if the version read is still current (`ifMatch`), or, for a token with no file yet, only if the file still does
+not exist (`allowOverwrite: false`); a lost race is dropped because indexing is idempotent. Requests that join an
+indexing run already in progress on the instance are answered `complete` only if that run's index holds as many
+trades as the trade count each of them read. Without
+`BLOB_READ_WRITE_TOKEN` the index lives in instance memory. Supply after each trade is the running sum of tokens
+bought minus sold, exactly how the minter keeps `totalSupply`.
 
 ### Chain reads
 
@@ -128,6 +151,17 @@ Without a key it reads about 5 known tokens or 2 new ones per refresh, so a fres
   `lib/tradeSettings.ts` (also display preferences). Pure helpers with tests: `lib/tradeMath.ts` (spendable balance,
   percent sells, price impact), `lib/send.ts` (checks before a wallet is asked to sign), `lib/portfolio.ts` (values
   and totals that stay `null` when unknown), `lib/tokenCards.ts`.
+- Token Terminal history (ADR-015): `lib/useTrades.ts` reads `/api/trades` on mount, again when the token's trade
+  count changes, every 8 s while the API is catching up and every 20 s once complete; `lib/tradeHistory.ts` turns the
+  trades into chart points (price after each trade = (30 TON + real TON raised) / (1B − supply), market cap = price ×
+  1B, the window's first price carried in from the last earlier trade) and feed rows; `components/PriceChart.tsx`
+  (inline SVG, Price and Market cap tabs, 1m / 5m / 15m / 1h) and `components/TradeFeed.tsx` draw them. The chart
+  leaves out trades stamped after this device's clock (a clock behind the chain's), draws nothing for a cut history
+  whose oldest trade is still ahead of that clock, and drops time ticks that
+  rounding pushes outside the window or onto the same minute; a window with no whole minute in it gets one tick at
+  its middle, labelled to the second. When a complete history counts more trades than the
+  token the page shows, TokenDetail looks the token up again so the headline price matches the chart
+  (`newerTradeCount`); a history still catching up never does.
 - In the notes below, "Buy and Sell" means the two modes of QuickTrade and "My Tokens" means Portfolio.
 - When `/api/tokens` cannot be loaded, Home says "Could not load tokens. Try again shortly." with a Try again button
   (and fetches once more after 5 s by itself), never "No launchpad tokens yet". A `partial` list gets the line "Some

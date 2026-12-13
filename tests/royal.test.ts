@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { readdirSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { Artwork, type Scene } from '../src/components/Artwork';
 
 describe('royal artwork', () => {
@@ -19,4 +19,13 @@ describe('royal artwork', () => {
     expect(html).toContain('loading="lazy"');
     expect(html).not.toContain('rel="preload"');
   });
+});
+
+it('uses the same public domain for TON Connect and all wallet links', async () => {
+  const { CONFIG } = await import('../src/lib/config');
+  const manifest = JSON.parse(readFileSync('public/tonconnect-manifest.json', 'utf8'));
+  expect(CONFIG.manifestUrl).toBe('https://tonlaunchpad.app/tonconnect-manifest.json');
+  for (const key of ['url', 'iconUrl', 'termsOfUseUrl', 'privacyPolicyUrl']) {
+    expect(new URL(manifest[key]).origin).toBe('https://tonlaunchpad.app');
+  }
 });

@@ -96,7 +96,7 @@ describe('env rules', () => {
       FACTORY_ADDRESS: MAINNET_ADDR,
       VITE_FACTORY_ADDRESS: MAINNET_ADDR,
       VITE_TWA_RETURN_URL: 'https://t.me/TONLaunchpadBot/launch',
-      VITE_MANIFEST_URL: 'https://ton-launchpad-miniapp.vercel.app/tonconnect-manifest.json',
+      VITE_MANIFEST_URL: 'https://tonlaunchpad.app/tonconnect-manifest.json',
       VITE_NETWORK: 'mainnet',
     };
     const findings = await validate('production', env);
@@ -114,7 +114,7 @@ describe('env rules', () => {
       FACTORY_ADDRESS: MAINNET_ADDR,
       VITE_FACTORY_ADDRESS: MAINNET_ADDR,
       VITE_TWA_RETURN_URL: 'https://t.me/TONLaunchpadBot/launch',
-      VITE_MANIFEST_URL: 'https://ton-launchpad-miniapp.vercel.app/tonconnect-manifest.json',
+      VITE_MANIFEST_URL: 'https://tonlaunchpad.app/tonconnect-manifest.json',
       VITE_NETWORK: 'mainnet',
     };
     const without = await validate('production', env);

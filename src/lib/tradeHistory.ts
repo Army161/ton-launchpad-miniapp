@@ -40,6 +40,16 @@ export type TradeHistory = {
   truncated: boolean;
 };
 
+/**
+ * The trade count of a complete history that counts more trades than the token the page shows, or null. A non-null
+ * answer means the token (its price, its reserves) is older than the trades: look it up again. A history still
+ * catching up never counts as newer, so it cannot replace a token read after it.
+ */
+export function newerTradeCount(history: TradeHistory, tokenTradeCount: number | null | undefined): number | null {
+  if (!history.complete || tokenTradeCount == null) return null;
+  return history.tradeCount > tokenTradeCount ? history.tradeCount : null;
+}
+
 export type Range = '1m' | '5m' | '15m' | '1h' | '4h' | '1D';
 export const RANGES: readonly Range[] = ['1m', '5m', '15m', '1h', '4h', '1D'];
 export const RANGE_SECONDS: Record<Range, number> = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '4h': 14400, '1D': 86400 };
@@ -78,32 +88,62 @@ export type ChartPoint = {
  * The line for one range: an opening point at the start of the window, then one point per bucket at the bucket's end
  * (or now, for the bucket still running) carrying the price after the last trade before it. A step drawn "after" each
  * point never shows a price before it happened. Empty when the launch time is unknown and there are no trades.
+ *
+ * When the API left older trades out (`truncated`), the price before the oldest one it sent is unknown, so the line
+ * starts at that trade with the price after it instead of inventing a flat launch-price stretch before it.
  */
-export function chartPoints(history: Pick<TradeHistory, 'trades' | 'launchedAt'>, range: Range, metric: Metric, now: number): ChartPoint[] {
+export function chartPoints(
+  history: Pick<TradeHistory, 'trades' | 'launchedAt'> & { truncated?: boolean },
+  range: Range,
+  metric: Metric,
+  now: number,
+): ChartPoint[] {
   const { trades } = history;
-  const start = history.launchedAt ?? trades[0]?.at;
+  const cut = history.truncated === true && trades.length > 0;
+  // A cut history opens at its oldest trade's price. If that trade is still ahead of this device's clock, there is
+  // nothing to draw yet: opening on it would put a future price at `now`.
+  if (cut && trades[0].at > now) return [];
+  const start = cut ? trades[0].at : (history.launchedAt ?? trades[0]?.at);
   if (start == null) return [];
   const step = RANGE_SECONDS[range];
   const lastBucket = Math.floor(now / step) * step;
   const firstBucket = Math.max(Math.floor(start / step) * step, lastBucket - (MAX_BUCKETS - 1) * step);
   const scale = metric === 'mcap' ? TOTAL_SUPPLY_TOKENS : 1;
 
-  // The price going into the window: after the last trade before it, or the launch price.
+  // The price going into the window: after the last trade before it, or the launch price (after the oldest trade
+  // sent, when older ones were cut).
   let i = 0;
-  let price = LAUNCH_PRICE_TON;
+  let price = cut ? priceAfter(trades[0]) : LAUNCH_PRICE_TON;
   while (i < trades.length && trades[i].at < firstBucket) price = priceAfter(trades[i++]);
 
   const points: ChartPoint[] = [{ t: Math.max(firstBucket, Math.min(start, now)), value: price * scale, bucket: null, trades: 0 }];
   for (let from = firstBucket; from <= lastBucket; from += step) {
     const to = from + step;
     let count = 0;
-    while (i < trades.length && trades[i].at < to) {
+    // A trade stamped after `now` (this device's clock runs behind the chain's) waits for a later redraw rather than
+    // landing in the newest bucket ahead of its time.
+    while (i < trades.length && trades[i].at < to && trades[i].at <= now) {
       price = priceAfter(trades[i++]);
       count++;
     }
     points.push({ t: Math.min(to, now), value: price * scale, bucket: { from, to }, trades: count });
   }
   return points;
+}
+
+/**
+ * Evenly spaced times across [t0, t1], rounded to whole minutes. Ticks that rounding pushes outside the span, or onto
+ * a minute another tick already has, are dropped, so a short span gets fewer ticks. A span with no whole minute in it
+ * gets one tick at its middle, to the second, so the axis is never left without a time.
+ */
+export function timeTicks(t0: number, t1: number, count: number): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const t = Math.round((t0 + ((t1 - t0) * (i + 0.5)) / count) / 60) * 60;
+    if (t >= t0 && t <= t1 && !out.includes(t)) out.push(t);
+  }
+  if (out.length === 0 && count > 0 && t1 >= t0) out.push(Math.round((t0 + t1) / 2));
+  return out;
 }
 
 /** Round axis ticks covering [min, max]; for a flat line, a small band around its value. */
@@ -154,6 +194,8 @@ export function formatNano(nano: string, maxFraction = 4): string {
   const v = Number(BigInt(nano)) / 1e9;
   if (v >= 1e6) return `${Number((v / 1e6).toPrecision(3))}M`;
   if (v >= 1e4) return Math.round(v).toLocaleString('en-US');
+  const smallest = 10 ** -maxFraction;
+  if (v > 0 && v < smallest) return `<${smallest.toFixed(maxFraction)}`; // a real amount never reads as 0
   return v.toLocaleString('en-US', { maximumFractionDigits: maxFraction });
 }
 

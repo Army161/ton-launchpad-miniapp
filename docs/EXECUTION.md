@@ -120,9 +120,9 @@ MAINNET_GO_LIVE_APPROVED=yes npm run graduate -- mainnet --lock-lp --pool=<pool>
 ## Production checks (`/production-check`)
 
 ```bash
-curl -fsS https://ton-launchpad-miniapp.vercel.app/api/health
+curl -fsS https://tonlaunchpad.app/api/health
 node scripts/validate-env.ts production --network     # with production values loaded
-curl -fsS https://ton-launchpad-miniapp.vercel.app/api/tokens | head -c 400
+curl -fsS https://tonlaunchpad.app/api/tokens | head -c 400
 ```
 
 ## Claude on GitHub (PR review and merges)

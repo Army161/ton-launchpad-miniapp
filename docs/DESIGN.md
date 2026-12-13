@@ -20,7 +20,7 @@
 | Creator Studio | `/launch` (`/create` redirects) | Built |
 | Portfolio | `/portfolio` (`/my-tokens` redirects) | Built — wallet jettons via TonAPI, values only when known |
 | Wallet Hub | `/wallet` | Built — balance, holdings, watched wallets; address book Planned |
-| Token detail | `/token/:id` | Built — chart Planned |
+| Token detail | `/token/:id` | Built — price chart (Price, Market cap; 1m–1h) and Activity feed from indexed trades (ADR-015) |
 | Quick Trade | `/buy/:id`, `/sell/:id` | Built — presets, percent sells, fee reserve, live quotes |
 | Trade Settings | `/settings/trading` | Built — on the device; price-impact alert Planned |
 | Order Center | `/orders` | Built — pending, history; automation Planned |

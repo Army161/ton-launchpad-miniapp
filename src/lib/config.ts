@@ -1,11 +1,15 @@
 import { Address } from '@ton/core';
 
+const publicOrigin = 'https://tonlaunchpad.app';
 const origin =
-  typeof window !== 'undefined' ? window.location.origin : 'https://ton-launchpad-miniapp.vercel.app';
+  typeof window !== 'undefined' ? window.location.origin : publicOrigin;
 
 // Public client configuration only. Secrets never go in VITE_* variables.
 export const CONFIG = {
-  manifestUrl: import.meta.env.VITE_MANIFEST_URL || `${origin}/tonconnect-manifest.json`,
+  // Prefer the verified domain on public entry points, even when a legacy build variable is set.
+  manifestUrl: origin === publicOrigin || origin === 'https://www.tonlaunchpad.app' || origin === 'https://ton-launchpad-miniapp.vercel.app'
+    ? `${publicOrigin}/tonconnect-manifest.json`
+    : import.meta.env.VITE_MANIFEST_URL || `${origin}/tonconnect-manifest.json`,
   twaReturnUrl: import.meta.env.VITE_TWA_RETURN_URL || '',
   factoryAddress: import.meta.env.VITE_FACTORY_ADDRESS ?? '',
   tonApiBase: import.meta.env.VITE_TONAPI_BASE || 'https://tonapi.io',

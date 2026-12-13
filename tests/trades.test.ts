@@ -8,10 +8,12 @@ import { blobTradeStore, indexPath, type BlobGet, type BlobPut, type StoredIndex
 import {
   MAX_TRADES_RETURNED,
   PAGE_SIZE,
+  TRACE_BATCH,
   emptyIndex,
   mergeTrades,
   parseMinterTx,
   settleFromTrace,
+  toncenterTradeSource,
   tradeViews,
   updateIndex,
   v3Client,
@@ -44,7 +46,7 @@ const qrecon = Address.parse(QRECON);
 
 /** A TradeSource over fixed transactions and traces, counting its calls. */
 function fakeSource(txs: V3Transaction[], traces: V3Trace[] = []) {
-  const calls = { transactions: 0, traces: 0 };
+  const calls = { transactions: 0, traces: 0, tracesByTx: 0 };
   const source: TradeSource = {
     async transactions(_account, startLt, limit) {
       calls.transactions += 1;
@@ -56,6 +58,11 @@ function fakeSource(txs: V3Transaction[], traces: V3Trace[] = []) {
     async traces(ids) {
       calls.traces += 1;
       return traces.filter((t) => ids.includes(t.trace_id));
+    },
+    async tracesByTx(hashes) {
+      calls.tracesByTx += 1;
+      const has = (n: V3Trace['trace'], h: string): boolean => n.tx_hash === h || (n.children ?? []).some((c) => has(c, h));
+      return traces.filter((t) => hashes.some((h) => has(t.trace, h)));
     },
   };
   return { source, calls };
@@ -226,6 +233,20 @@ describe('settleFromTrace', () => {
     expect(settleFromTrace(trade(sell), test1Traces()[2], test1)).toBe('settled');
   });
 
+  it('does not settle a creator\'s sell on the creator fee alone', () => {
+    const trace = traceAround(sell, [
+      child('SPAY=', TRADER_RAW, TEST1_RAW, '0x00000000', false, 'Sell proceeds'),
+      child('SFEE-C=', TRADER_RAW, TEST1_RAW, '0x00000000', true, 'Creator fee'),
+    ]);
+    expect(settleFromTrace(trade(sell), trace, test1)).toBe('failed');
+  });
+
+  it('reads the proceeds comment from toncenter\'s decoded form when the body is absent', () => {
+    const payout = child('SPAY=', TRADER_RAW, TEST1_RAW, '0x00000000');
+    payout.in_msg = { ...payout.in_msg, message_content: { decoded: { type: 'text_comment', comment: 'Sell proceeds' } } };
+    expect(settleFromTrace(trade(sell), traceAround(sell, [payout]), test1)).toBe('settled');
+  });
+
   it('fails a sell whose finished trace pays nobody', () => {
     const trace = traceAround(sell, [child('FEE=', Address.parseRaw(TEST1_RAW).toRawString(), TEST1_RAW, '0x00000000')]);
     expect(settleFromTrace(trade(sell), trace, test1)).toBe('failed');
@@ -280,7 +301,7 @@ describe('updateIndex', () => {
       [false, 'settled'],
       [false, 'settled'],
     ]);
-    expect(calls).toEqual({ transactions: 1, traces: 1 });
+    expect(calls).toEqual({ transactions: 1, traces: 1, tracesByTx: 0 });
   });
 
   it('backfills QRECON, whose launch and first trade are one transaction', async () => {
@@ -297,7 +318,7 @@ describe('updateIndex', () => {
     const first = await updateIndex(emptyIndex(test1), test1, 3, fakeSource(TEST1_TXS, test1Traces()).source, friendly);
     const { source, calls } = fakeSource(TEST1_TXS, test1Traces());
     const again = await updateIndex(first.index, test1, 3, source, friendly);
-    expect(calls).toEqual({ transactions: 0, traces: 0 });
+    expect(calls).toEqual({ transactions: 0, traces: 0, tracesByTx: 0 });
     expect(again.changed).toBe(false);
     expect(again.complete).toBe(true);
   });
@@ -327,6 +348,7 @@ describe('updateIndex', () => {
         return inner.transactions(...args);
       },
       traces: inner.traces,
+      tracesByTx: inner.tracesByTx,
     };
     const run = await updateIndex(launched(test1), test1, n, source, friendly);
     expect(run.index.trades).toHaveLength(PAGE_SIZE);
@@ -343,6 +365,7 @@ describe('updateIndex', () => {
       async traces() {
         throw new ChainUnavailableError('down');
       },
+      tracesByTx: inner.tracesByTx,
     };
     const run = await updateIndex(emptyIndex(test1), test1, 3, source, friendly);
     expect(run.index.trades.every((t) => t.status === 'pending')).toBe(true);
@@ -364,8 +387,38 @@ describe('updateIndex', () => {
       async traces() {
         return [];
       },
+      async tracesByTx() {
+        return [];
+      },
     };
     await expect(updateIndex(emptyIndex(test1), test1, 1, source, friendly)).rejects.toThrow('bug');
+  });
+
+  it('finds the trace of a trade read before toncenter assigned it one, by the trade hash', async () => {
+    const tx = QRECON_TXS[0];
+    const trace = traceAround(tx, [child('QMINT=', TEST1_WALLET_RAW, QRECON_RAW, '0x178d4519')]);
+    const { source, calls } = fakeSource([{ ...tx, trace_id: null }], [trace]);
+    const run = await updateIndex(emptyIndex(qrecon), qrecon, 1, source, friendly);
+    expect(calls.tracesByTx).toBe(1);
+    expect(run.index.trades[0]).toMatchObject({ traceId: trace.trace_id, status: 'settled' });
+    expect(run.changed).toBe(true);
+    expect(run.complete).toBe(true);
+  });
+});
+
+describe('toncenterTradeSource', () => {
+  it('asks for one trace per id or hash, not toncenter\'s default of 10', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ traces: [] }), { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const ids = Array.from({ length: TRACE_BATCH }, (_, i) => `id${i}`);
+    const source = toncenterTradeSource('mainnet');
+    await source.traces(ids);
+    await source.tracesByTx(['h0', 'h1']);
+    const [byId, byTx] = fetchMock.mock.calls.map((c) => new URL((c as unknown as [string])[0]).searchParams);
+    expect(byId.getAll('trace_id')).toEqual(ids);
+    expect(byId.get('limit')).toBe(String(TRACE_BATCH));
+    expect(byTx.getAll('tx_hash')).toEqual(['h0', 'h1']);
+    expect(byTx.get('limit')).toBe('2');
   });
 });
 
@@ -464,7 +517,21 @@ describe('blobTradeStore', () => {
     const loaded = await store.load(test1, 'mainnet');
     expect(loaded).toEqual({ index: emptyIndex(test1), etag: null, writable: true });
     await store.save(loaded, 'mainnet');
-    expect(d.put).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ allowOverwrite: true }));
+    // Create only: an instance that also started empty and saved first must not be overwritten.
+    expect(d.put).toHaveBeenCalledWith(expect.any(String), expect.any(String), expect.objectContaining({ allowOverwrite: false }));
+  });
+
+  it('neither throws nor keeps its copy when another instance created the file first', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const d = deps({ put: vi.fn(async () => { throw new Error('This blob already exists'); }) as unknown as BlobPut });
+    const store = blobTradeStore(d);
+    const loaded = await store.load(test1, 'mainnet');
+    loaded.index.launchedAt = 5;
+    await expect(store.save(loaded, 'mainnet')).resolves.toBeUndefined();
+    expect(warn).toHaveBeenCalled();
+    // The failed copy is not kept: the next load reads the stored file again.
+    await store.load(test1, 'mainnet');
+    expect(d.get).toHaveBeenCalledTimes(2);
   });
 
   it('writes back only over the version it read', async () => {
@@ -641,6 +708,20 @@ describe('GET /api/trades', () => {
     const [a, b] = await Promise.all([call(handler, { address: TEST1 }), call(handler, { address: TEST1 })]);
     expect(a.body).toEqual(b.body);
     expect(calls.transactions).toBe(1);
+  });
+
+  it('does not call a shared run complete for a request that read a higher trade count', async () => {
+    const { source, calls } = fakeSource(TEST1_TXS, test1Traces());
+    const { handler } = await handlerWith(source);
+    chain.serverFactory.mockReturnValue(FACTORY);
+    // The first request starts the run at 3 trades; a fourth trade lands before the second request reads the token.
+    chain.readLaunchpadToken.mockResolvedValueOnce({ tradeCount: 3 }).mockResolvedValueOnce({ tradeCount: 4 });
+    const [a, b] = await Promise.all([call(handler, { address: TEST1 }), call(handler, { address: TEST1 })]);
+    expect(calls.transactions).toBe(1);
+    expect(a.body).toMatchObject({ complete: true, tradeCount: 3 });
+    expect(b.body).toMatchObject({ complete: false, tradeCount: 4 });
+    expect(b.headers['cache-control']).toBe('no-store');
+    expect(b.body).not.toHaveProperty('indexed');
   });
 
   it('answers 503 with Retry-After when the token cannot be read', async () => {

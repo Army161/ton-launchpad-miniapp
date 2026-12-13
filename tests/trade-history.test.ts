@@ -5,11 +5,14 @@ import {
   MAX_BUCKETS,
   chartPoints,
   formatNano,
+  newerTradeCount,
   niceTicks,
   priceAfter,
   tickLabels,
   timeAgo,
+  timeTicks,
   txExplorerUrl,
+  type TradeHistory,
   type TradeRow,
 } from '../src/lib/tradeHistory';
 
@@ -81,6 +84,15 @@ describe('chartPoints', () => {
     expect(points.every((p) => p.trades === 0)).toBe(true);
   });
 
+  it('leaves out a trade stamped after now when this clock runs behind the chain', () => {
+    const minute = Math.floor(BUY_AT / 60) * 60;
+    const ahead = { trades: [{ ...BUY, at: minute + 30 }], launchedAt: minute - 600 };
+    const points = chartPoints(ahead, '1m', 'price', minute + 10);
+    expect(points.every((p) => p.trades === 0 && p.value === LAUNCH_PRICE_TON)).toBe(true);
+    // Once the clock passes the trade it is drawn.
+    expect(chartPoints(ahead, '1m', 'price', minute + 40).at(-1)).toMatchObject({ trades: 1, value: priceAfter(BUY) });
+  });
+
   it('scales market cap by the 1B supply', () => {
     const now = BUY_AT + 600;
     const price = chartPoints(history, '5m', 'price', now);
@@ -90,6 +102,22 @@ describe('chartPoints', () => {
 
   it('draws nothing when neither the launch nor a trade is known', () => {
     expect(chartPoints({ trades: [], launchedAt: null }, '1h', 'price', LAUNCH)).toEqual([]);
+  });
+
+  it('starts at the oldest trade sent, not the launch price, when older trades were cut', () => {
+    const now = BUY_AT + 3600;
+    const points = chartPoints({ trades: [BUY], launchedAt: LAUNCH, truncated: true }, '1h', 'price', now);
+    expect(points[0]).toMatchObject({ t: BUY_AT, value: priceAfter(BUY), bucket: null });
+    expect(points.some((p) => p.value === LAUNCH_PRICE_TON)).toBe(false);
+  });
+
+  it('draws nothing for a cut history until its oldest trade is at or before now', () => {
+    const cutHistory = { trades: [BUY], launchedAt: LAUNCH, truncated: true };
+    // This clock runs behind the chain: the oldest trade sent is still in the future.
+    expect(chartPoints(cutHistory, '1m', 'price', BUY_AT - 10)).toEqual([]);
+    expect(chartPoints(cutHistory, '1h', 'price', BUY_AT - 1)).toEqual([]);
+    // Once the clock reaches it, the chart opens on it.
+    expect(chartPoints(cutHistory, '1m', 'price', BUY_AT)[0]).toMatchObject({ t: BUY_AT, value: priceAfter(BUY) });
   });
 
   it('draws a flat launch line for a token with no trades', () => {
@@ -120,6 +148,10 @@ describe('feed formatting', () => {
     expect(formatNano('100000000')).toBe('0.1');
     expect(formatNano('1960000000')).toBe('1.96');
     expect(formatNano('61326658322903629')).toBe('61.3M');
+    // TEST1's real second sell paid out 3 nanoTON: never shown as 0.
+    expect(formatNano('3')).toBe('<0.0001');
+    expect(formatNano('3', 2)).toBe('<0.01');
+    expect(formatNano('0')).toBe('0');
   });
 
   it('timeAgo says how long ago, then the date after a day', () => {
@@ -163,5 +195,50 @@ describe('fetchTrades', () => {
   it('never claims completeness the API did not state', async () => {
     stub(200, { trades: [] });
     expect(await fetchTrades('a')).toMatchObject({ status: 'ok', launchedAt: null, tradeCount: 0, complete: false, truncated: false });
+  });
+});
+
+describe('timeTicks', () => {
+  it('spreads ticks over a long span on whole minutes', () => {
+    expect(timeTicks(0, 3600, 5)).toEqual([360, 1080, 1800, 2520, 3240]);
+  });
+
+  it('never repeats a minute or leaves the span on a short one', () => {
+    const t0 = 6000 + 10;
+    const ticks = timeTicks(t0, t0 + 180, 5);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(ticks.every((t) => t >= t0 && t <= t0 + 180 && t % 60 === 0)).toBe(true);
+    expect(ticks).toEqual([6060, 6120, 6180]);
+  });
+
+  it('gives a span with no whole minute in it one tick at its middle', () => {
+    expect(timeTicks(6010, 6050, 3)).toEqual([6030]);
+    expect(timeTicks(6010, 6010, 3)).toEqual([6010]);
+  });
+});
+
+describe('newerTradeCount', () => {
+  const history = (tradeCount: number, complete: boolean): TradeHistory => ({
+    trades: [], launchedAt: LAUNCH, tradeCount, complete, truncated: false,
+  });
+
+  it('asks for the token again when a complete history counts a trade the token does not', () => {
+    // QRECON: the page read the token at 1 trade, then someone bought and the indexer has both.
+    expect(newerTradeCount(history(2, true), 1)).toBe(2);
+  });
+
+  it('leaves the token alone when the history counts the same trades or fewer', () => {
+    expect(newerTradeCount(history(3, true), 3)).toBeNull();
+    // The token was read after the history: it is the newer of the two.
+    expect(newerTradeCount(history(3, true), 4)).toBeNull();
+  });
+
+  it('never lets a history still catching up stand in for a newer token', () => {
+    expect(newerTradeCount(history(5, false), 3)).toBeNull();
+  });
+
+  it('does nothing while the token has no trade count', () => {
+    expect(newerTradeCount(history(2, true), null)).toBeNull();
+    expect(newerTradeCount(history(2, true), undefined)).toBeNull();
   });
 });
