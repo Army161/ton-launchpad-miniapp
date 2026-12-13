@@ -32,7 +32,7 @@ function Shell() {
   );
 
   return (
-    <div className={`app-shell${reduceMotion ? ' reduce-motion' : ''}`}>
+    <div className={`app-shell${hideNav ? ' app-shell--no-nav' : ''}${reduceMotion ? ' reduce-motion' : ''}`}>
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/watchlist" element={<Watchlist />} />

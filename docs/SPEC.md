@@ -48,7 +48,8 @@ Metadata is stored on-chain (TEP-64). No demo path may masquerade as a real tran
 ## Trading
 
 Users can get a quote from live reserves, buy, sell, see pending/confirmed/failed state and errors. Both directions
-carry a 1% slippage limit enforced on-chain; a failed limit refunds the buyer or returns the seller's tokens.
+carry a slippage limit enforced on-chain: 1% by default, or the value the user picks in the trade settings (0.1% to
+50%), sent as the trade's minimum out; a failed limit refunds the buyer or returns the seller's tokens.
 A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 
 ## Graduation

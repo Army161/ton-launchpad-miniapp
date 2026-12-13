@@ -36,7 +36,7 @@ function useJettons(address: string | null) {
   return { jettons: current, retry: () => setTick((t) => t + 1) };
 }
 
-function HoldingRow({ h }: { h: Holding }) {
+function HoldingRow({ h, listDown = false }: { h: Holding; listDown?: boolean }) {
   return (
     <Link to={`/token/${h.id}`} className={`panel ${styles.row}`}>
       <TokenAvatar label={h.symbol || h.name} imageUrl={h.image} size={40} />
@@ -52,7 +52,7 @@ function HoldingRow({ h }: { h: Holding }) {
       </div>
       <div className={styles.rowEnd}>
         <span className="num">{h.valueTon === null ? '—' : formatTonValue(h.valueTon)}</span>
-        <span className={styles.rowEndSub}>{h.valueTon === null ? 'No curve price' : 'TON, est.'}</span>
+        <span className={styles.rowEndSub}>{h.valueTon !== null ? 'TON, est.' : listDown ? 'Price unavailable' : 'No curve price'}</span>
       </div>
     </Link>
   );
@@ -61,9 +61,12 @@ function HoldingRow({ h }: { h: Holding }) {
 export function Portfolio() {
   const { connected, address, connect } = useWallet();
   const [tab, setTab] = useState<Tab>('holdings');
-  const { balance, loading: balanceLoading } = useTonBalance(connected ? address : null);
+  const { balance, loading: balanceLoading, refresh: refreshBalance } = useTonBalance(connected ? address : null);
   const { jettons, retry } = useJettons(connected ? address : null);
-  const { tokens } = useLaunchpadList();
+  const list = useLaunchpadList();
+  const tokens = list.tokens;
+  const listDown = list.state === 'error';
+  const balanceFailed = connected && !balanceLoading && balance === null;
   const pending = usePendingList(connected ? address : null);
 
   const holdings = useMemo<Holding[] | null>(
@@ -71,7 +74,8 @@ export function Portfolio() {
     [jettons, tokens, address],
   );
   const total = portfolioTotal(balance, holdings);
-  const launched = useMemo(() => (holdings ? launchedNotHeld(tokens, holdings, address) : []), [tokens, holdings, address]);
+  // Known launches stay visible even when the wallet's tokens could not be read; their holding is then unknown.
+  const launched = useMemo(() => launchedNotHeld(tokens, holdings ?? [], address), [tokens, holdings, address]);
 
   return (
     <div className={`page ${styles.page}`}>
@@ -91,7 +95,7 @@ export function Portfolio() {
       <section className="panel panel--glow" aria-label="Total value">
         <span className="caps-label">Total value</span>
         <div className={styles.bigValue}>
-          <span className="num">{total ? formatTonValue(total.valueTon) : '—'}</span>
+          <span className="num">{total && total.valueTon !== null ? formatTonValue(total.valueTon) : '—'}</span>
           <span className={styles.bigUnit}>TON</span>
         </div>
         <div className={styles.statGrid}>
@@ -106,10 +110,14 @@ export function Portfolio() {
         </div>
         <p className={styles.note}>
           {total
-            ? `TON balance plus launchpad tokens at their bonding-curve price.${total.unpriced ? ` ${total.unpriced} token${total.unpriced === 1 ? '' : 's'} without a curve price ${total.unpriced === 1 ? 'is' : 'are'} not counted.` : ''} P&L needs your buy prices, which this app does not track yet.`
-            : connected
-              ? 'Reading your wallet…'
-              : 'Connect a wallet to see your total. P&L needs your buy prices, which this app does not track yet.'}
+            ? total.valueTon !== null
+              ? 'TON balance plus launchpad tokens at their bonding-curve price. P&L needs your buy prices, which this app does not track yet.'
+              : `${total.unpriced} token${total.unpriced === 1 ? ' has' : 's have'} no curve price, so the total is unknown. TON plus priced tokens: ${formatTonValue(total.knownTon)} TON. P&L needs your buy prices, which this app does not track yet.`
+            : !connected
+              ? 'Connect a wallet to see your total. P&L needs your buy prices, which this app does not track yet.'
+              : balanceFailed || jettons === 'error'
+                ? 'Your wallet could not be read right now, so the total is unknown. Try again below.'
+                : 'Reading your wallet…'}
         </p>
       </section>
 
@@ -138,6 +146,24 @@ export function Portfolio() {
               <span className={styles.rowEndSub}>TON</span>
             </div>
           </div>
+          {balanceFailed && (
+            <div className="notice notice--error" role="alert">
+              <span style={{ flex: 1 }}>Your TON balance could not be read right now. This is not a zero balance.</span>
+              <button type="button" className="btn-secondary btn-sm" onClick={refreshBalance}>
+                Try again
+              </button>
+            </div>
+          )}
+          {listDown && (
+            <div className="notice notice--error" role="alert">
+              <span style={{ flex: 1 }}>
+                Launchpad prices could not be loaded, so curve prices and your launches are missing for now.
+              </span>
+              <button type="button" className="btn-secondary btn-sm" onClick={list.retry}>
+                Try again
+              </button>
+            </div>
+          )}
           {jettons === 'error' ? (
             <div className="notice notice--error" role="alert">
               <span style={{ flex: 1 }}>Your tokens could not be read right now. This is not an empty wallet.</span>
@@ -152,11 +178,11 @@ export function Portfolio() {
               No tokens in this wallet yet. <Link to="/">Find one on Discover</Link>.
             </p>
           ) : (
-            holdings.map((h) => <HoldingRow key={h.id} h={h} />)
+            holdings.map((h) => <HoldingRow key={h.id} h={h} listDown={listDown} />)
           )}
           {launched.length > 0 && (
             <>
-              <span className="caps-label">Launched by you, not held</span>
+              <span className="caps-label">{holdings ? 'Launched by you, not held' : 'Launched by you'}</span>
               {launched.map((t) => (
                 <Link key={t.address} to={`/token/${t.address}`} className={`panel ${styles.row}`}>
                   <TokenAvatar label={t.symbol || t.name} imageUrl={t.image} size={40} />
@@ -171,7 +197,7 @@ export function Portfolio() {
                     </div>
                   </div>
                   <div className={styles.rowEnd}>
-                    <span className="num">0</span>
+                    <span className="num">{holdings ? '0' : '—'}</span>
                     <span className={styles.rowEndSub}>held</span>
                   </div>
                 </Link>

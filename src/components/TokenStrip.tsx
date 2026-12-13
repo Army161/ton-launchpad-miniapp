@@ -1,6 +1,6 @@
 import { useToast } from '../context/ToastContext';
 import type { Token } from '../data/tokens';
-import { toggleWatch, watchedTokens } from '../lib/watchlist';
+import { toggleWatch, watchedTokens, watchToast } from '../lib/watchlist';
 import { IconBookmark } from './Icons';
 import { TokenAvatar } from './TokenAvatar';
 import styles from './TokenStrip.module.css';
@@ -10,7 +10,8 @@ export function tokenStage(token: Token): { label: string; tone: '' | 'ok' | 'wa
   if (token.source !== 'launchpad') return { label: 'STON.fi', tone: 'muted' };
   if (!token.graduated) return { label: 'On curve', tone: '' };
   if (!token.migrated) return { label: 'Pool pending', tone: 'warn' };
-  return { label: 'Pool open', tone: 'ok' };
+  // `migrated` means the contract sent the pool creation, not that STON.fi accepted it (SECURITY.md #41).
+  return { label: 'Pool sent', tone: 'muted' };
 }
 
 /** The token row at the top of the Token Terminal and Quick Trade: avatar, names, stage and the watchlist bookmark. */
@@ -21,8 +22,7 @@ export function TokenStrip({ token, showStage = true }: { token: Token; showStag
   const label = `$${token.ticker}`;
   const onBookmark = () => {
     const result = toggleWatch({ id: token.id, name: token.name, ticker: token.ticker, imageUrl: token.imageUrl });
-    if (result === null) showToast('This device would not save your watchlist.');
-    else showToast(result ? `${label} added to your watchlist` : `${label} removed from your watchlist`);
+    showToast(watchToast(result, label));
   };
   return (
     <div className={`panel ${styles.strip}`}>

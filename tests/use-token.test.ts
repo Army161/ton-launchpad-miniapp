@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { launchpadToToken, registerLiveTokens, useToken } from '../src/data/tokens';
 import type { TokenView } from '../src/lib/launchpadApi';
+import { forgetStonAssets } from '../src/lib/stonAssets';
 
 // useToken runs in a real React root (react-dom/client) on a stand-in container: these tests need no DOM, only the
 // few window and document fields React reads. Time and /api/tokens/:address are scripted.
@@ -261,6 +262,48 @@ describe('useToken', () => {
     expect(page.latest().token?.tradeCount).toBe(7);
     expect(lookups.map((l) => l.holder)).toEqual(['first-wallet', 'second-wallet', 'first-wallet']);
     await page.unmount();
+  });
+
+  it('opens a DEX token on a fresh page from STON.fi when the launchpad does not know it', async () => {
+    forgetStonAssets();
+    const ston = 'EQA2kCVNwVsil2EM2mB0SkXytxCqQjS4mttjDpnXmwG9T6bO';
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        urls.push(input);
+        if (input.startsWith('https://api.ston.fi/')) {
+          const body = { asset_list: [{ contract_address: ston, symbol: 'ston', display_name: 'STON', dex_usd_price: '0.5', image_url: 'https://x/ston.png' }] };
+          return new Response(JSON.stringify(body), { status: 200 });
+        }
+        return new Response(JSON.stringify({ error: 'Not a launchpad token' }), { status: 404 });
+      }),
+    );
+    // A saved bookmark uses the non-bounceable form; STON.fi lists the bounceable one.
+    const page = await mount({ id: 'UQA2kCVNwVsil2EM2mB0SkXytxCqQjS4mttjDpnXmwG9T_sL' });
+    await pass(100);
+    expect(page.latest()).toMatchObject({ status: 'ready', live: true });
+    expect(page.latest().token).toMatchObject({ source: 'stonfi', ticker: 'STON', priceUsd: 0.5, graduated: true });
+    expect(urls.some((u) => u.startsWith('https://api.ston.fi/'))).toBe(true);
+    await page.unmount();
+    forgetStonAssets();
+  });
+
+  it('still reads an address STON.fi does not list as not found', async () => {
+    forgetStonAssets();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) =>
+        input.startsWith('https://api.ston.fi/')
+          ? new Response(JSON.stringify({ asset_list: [] }), { status: 200 })
+          : new Response(JSON.stringify({ error: 'Not a launchpad token' }), { status: 404 }),
+      ),
+    );
+    const page = await mount({ id: 'EQBJLEGjCAaZ7hLmW1LoJNa59nU6h4F56vhlk4s-4GKh9-55' });
+    await pass(100);
+    expect(page.latest()).toMatchObject({ status: 'not-found', token: undefined });
+    await page.unmount();
+    forgetStonAssets();
   });
 
   it('reads a mangled address (HTTP 400) as not found, without retrying', async () => {

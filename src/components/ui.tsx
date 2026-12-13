@@ -1,4 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { displayPrefs } from '../lib/tradeSettings';
 import { useNavigate } from 'react-router-dom';
 import { Cloth, Crown } from './Brand';
 import { IconBack, IconChevronRight, IconClose, IconSearch } from './Icons';
@@ -256,7 +258,15 @@ export function Stepper({ steps, label }: { steps: { label: string; state: StepS
   );
 }
 
-/** A bottom sheet over a dimmed page. Escape and the backdrop close it. */
+const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Open sheets; the app behind them stays inert until the last one closes. */
+let openSheets = 0;
+
+/**
+ * A bottom sheet over a dimmed page, as a modal dialog: focus moves into it when it opens, Tab stays inside it, the
+ * app behind it is inert, and focus returns to what opened it when it closes. Escape and the backdrop close it.
+ */
 export function Sheet({
   open,
   title,
@@ -268,19 +278,60 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
+  const dialog = useRef<HTMLElement>(null);
+  const close = useRef(onClose);
+  const { reduceMotion } = displayPrefs.use();
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
+    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const root = document.getElementById('root');
+    openSheets += 1;
+    if (root) root.inert = true;
+    const box = dialog.current;
+    const focusables = () => (box ? Array.from(box.querySelectorAll<HTMLElement>(FOCUSABLE)) : []);
+    (focusables()[0] ?? box)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        close.current();
+        return;
+      }
+      if (e.key !== 'Tab' || !box) return;
+      const items = focusables();
+      if (items.length === 0) {
+        e.preventDefault();
+        box.focus();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const at = document.activeElement;
+      if (e.shiftKey && (at === first || !box.contains(at))) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (at === last || !box.contains(at))) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      openSheets -= 1;
+      if (root && openSheets === 0) root.inert = false;
+      if (opener?.isConnected) opener.focus();
+    };
+  }, [open]);
+
   if (!open) return null;
-  return (
-    <div className={styles.sheetLayer}>
-      <button type="button" className={styles.sheetBackdrop} aria-label="Close" onClick={onClose} />
-      <section className={styles.sheet} role="dialog" aria-modal="true" aria-label={title}>
+  // Rendered outside #root, so the app behind it can be made inert without making the sheet inert too.
+  return createPortal(
+    <div className={`${styles.sheetLayer}${reduceMotion ? ' reduce-motion' : ''}`}>
+      <button type="button" className={styles.sheetBackdrop} aria-label="Close" tabIndex={-1} onClick={onClose} />
+      <section ref={dialog} className={styles.sheet} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
         <div className={styles.sheetHead}>
           <h2 className={styles.sheetTitle}>{title}</h2>
           <button type="button" className={styles.iconBtn} onClick={onClose} aria-label="Close">
@@ -289,7 +340,8 @@ export function Sheet({
         </div>
         {children}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

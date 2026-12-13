@@ -38,17 +38,27 @@ export function isWatched(id: string, tokens: readonly WatchedToken[] = watchedT
   return tokens.some((t) => t.id === id);
 }
 
-/** Saves the token, or removes it when it is already saved. Returns whether it is saved now, or null if storage refused. */
-export function toggleWatch(token: Omit<WatchedToken, 'addedAt'>, now = Date.now()): boolean | null {
+/**
+ * Saves the token, or removes it when it is already saved. Returns whether it is saved now, 'full' when the list is
+ * at WATCH_LIMIT (remove one first), or null if storage refused.
+ */
+export function toggleWatch(token: Omit<WatchedToken, 'addedAt'>, now = Date.now()): boolean | 'full' | null {
   const tokens = watchedTokens.read();
   if (isWatched(token.id, tokens)) return watchedTokens.write(tokens.filter((t) => t.id !== token.id)) ? false : null;
-  if (tokens.length >= WATCH_LIMIT) return null;
+  if (tokens.length >= WATCH_LIMIT) return 'full';
   const saved: WatchedToken = { id: token.id, name: token.name, ticker: token.ticker, addedAt: now };
   if (token.imageUrl) saved.imageUrl = token.imageUrl;
   return watchedTokens.write([saved, ...tokens]) ? true : null;
 }
 
 /** A TON address in any form, as a user-friendly bounceable=false string, or null when it is not an address. */
+/** The toast for a toggleWatch result. */
+export function watchToast(result: boolean | 'full' | null, label: string): string {
+  if (result === 'full') return `Your watchlist is full (${WATCH_LIMIT} tokens). Remove one to add ${label}.`;
+  if (result === null) return 'This device would not save your watchlist.';
+  return result ? `${label} added to your watchlist` : `${label} removed from your watchlist`;
+}
+
 export function parseWallet(text: string): string | null {
   try {
     return Address.parse(text.trim()).toString({ bounceable: false, urlSafe: true });

@@ -95,7 +95,8 @@ export function reserveNano(s: Pick<TradeSettings, 'gasReserve'>): bigint {
 
 export function formatSlippage(bps: number): string {
   const pct = bps / 100;
-  return `${Number.isInteger(pct) ? pct : pct.toFixed(1)}%`;
+  // Up to two decimals, so 1.25% is not shown as 1.3%; trailing zeros dropped (0.5%, 1%).
+  return `${Number(pct.toFixed(2))}%`;
 }
 
 /** App-wide display preferences shown on Your Setup. */

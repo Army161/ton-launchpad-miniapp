@@ -207,6 +207,8 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
 
   async function send() {
     setReviewOpen(false);
+    // One trade at a time: never sign a second one while one is being signed or is still waiting for the chain.
+    if (phase !== 'idle' || pending.length > 0) return;
     if (!token || !inputNano) return;
     if (!connected || !address) {
       connect();
@@ -570,7 +572,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
 
       <Sheet open={reviewOpen} title={mode === 'buy' ? 'Review buy' : 'Review sell'} onClose={() => setReviewOpen(false)}>
         <div className={`panel ${styles.summary}`}>
-          <SummaryRow label={mode === 'buy' ? 'You pay' : 'You sell'} value={mode === 'buy' ? `${amount} TON` : `${amount} ${ticker}`} strong />
+          <SummaryRow label={mode === 'buy' ? 'You pay' : 'You sell'} value={inputNano ? (mode === 'buy' ? `${nanoToInput(inputNano, 9, 9)} TON` : `${nanoToInput(inputNano, 9, 9)} ${ticker}`) : null} strong />
           <SummaryRow label="Estimated receive" value={estReceive} strong />
           <SummaryRow label={`Minimum receive (${formatSlippage(slippageBps)} slippage)`} value={minReceive} />
           <SummaryRow label="Price impact" value={impactText(impact)} />
@@ -579,7 +581,7 @@ export function QuickTrade({ mode }: { mode: TradeMode }) {
         </div>
         {large && <p className="notice notice--warn">This is above your large-trade limit of {settings.largeTradeTon} TON.</p>}
         {mode === 'sell' && <p className="hint">Your wallet will show this as a token burn; the curve pays you TON for it.</p>}
-        <button type="button" className="btn-primary" onClick={() => void send()} disabled={!hasQuote || !live || !sendable}>
+        <button type="button" className="btn-primary" onClick={() => void send()} disabled={busy || pending.length > 0 || !hasQuote || !live || !sendable}>
           Confirm in wallet
         </button>
         <p className={styles.footer}>Nothing is sent until you sign in your wallet.</p>

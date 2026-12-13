@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { useToast } from '../context/ToastContext';
 import { formatUnits } from '../lib/contracts';
 import type { TokenCardData } from '../lib/tokenCards';
-import { toggleWatch, watchedTokens } from '../lib/watchlist';
+import { toggleWatch, watchedTokens, watchToast } from '../lib/watchlist';
 import { IconBookmark } from './Icons';
 import { TokenAvatar } from './TokenAvatar';
 import styles from './TokenCard.module.css';
@@ -16,10 +16,11 @@ export function TokenCard({ token }: { token: TokenCardData }) {
   const label = token.ticker ? `$${token.ticker}` : token.name;
   const onBookmark = () => {
     const result = toggleWatch({ id: token.id, name: token.name, ticker: token.ticker, imageUrl: token.imageUrl || undefined });
-    if (result === null) showToast('This device would not save your watchlist.');
-    else showToast(result ? `${label} added to your watchlist` : `${label} removed from your watchlist`);
+    showToast(watchToast(result, label));
   };
   const pct = token.progress == null ? null : Math.min(100, Math.max(0, token.progress));
+  const pctText = pct == null ? '' : pct > 0 && pct < 1 ? '<1' : pct.toFixed(0);
+  const pctSpoken = pct == null ? '' : pct > 0 && pct < 1 ? 'less than 1' : pct.toFixed(0);
   return (
     <article className={`panel ${styles.card}`}>
       <Link to={`/token/${token.id}`} className={styles.link}>
@@ -35,11 +36,12 @@ export function TokenCard({ token }: { token: TokenCardData }) {
           <span className={styles.progress}>
             <span className={styles.progressRow}>
               <span className="num">
+                {token.raisedAtLeast ? '≥ ' : ''}
                 {formatUnits(token.raised, 9, 2)} / {(token.target / 1_000_000_000n).toLocaleString('en-US')} TON
               </span>
-              <span className={`num ${styles.pct}`}>{pct > 0 && pct < 1 ? '<1' : pct.toFixed(0)}%</span>
+              <span className={`num ${styles.pct}`}>{pctText}%</span>
             </span>
-            <span className="bar" role="img" aria-label={`Bonding curve ${pct.toFixed(0)}% complete`}>
+            <span className="bar" role="img" aria-label={`Bonding curve ${pctSpoken} percent complete`}>
               <span style={{ width: `${pct}%` }} />
             </span>
           </span>

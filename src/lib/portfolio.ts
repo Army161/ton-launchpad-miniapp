@@ -87,21 +87,22 @@ export function launchedNotHeld(tokens: readonly TokenView[], holdings: readonly
   return tokens.filter((t) => raw(t.creator) === me && !held.has(raw(t.address) ?? ''));
 }
 
-export type PortfolioTotal = { valueTon: number; unpriced: number } | null;
+export type PortfolioTotal = { valueTon: number | null; knownTon: number; unpriced: number } | null;
 
 /**
- * TON balance plus every priced holding. Null (shown as a dash) when the TON balance or the token list is unknown:
- * a partial sum is never passed off as the total.
+ * TON balance plus every priced holding. Null (shown as a dash) when the TON balance or the token list is unknown.
+ * `valueTon` is also null while any holding has no price: a partial sum is never passed off as the total, and the
+ * priced part is kept apart as `knownTon`.
  */
 export function portfolioTotal(tonBalance: bigint | null, holdings: readonly Holding[] | null): PortfolioTotal {
   if (tonBalance === null || holdings === null) return null;
-  let value = Number(tonBalance) / 1e9;
+  let known = Number(tonBalance) / 1e9;
   let unpriced = 0;
   for (const h of holdings) {
     if (h.valueTon === null) unpriced += 1;
-    else value += h.valueTon;
+    else known += h.valueTon;
   }
-  return { valueTon: value, unpriced };
+  return { valueTon: unpriced ? null : known, knownTon: known, unpriced };
 }
 
 /** A TON figure for display: up to 4 decimals for small values, 2 above 1, thousands separated. */

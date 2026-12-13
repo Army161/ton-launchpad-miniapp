@@ -76,7 +76,7 @@ export function WalletHub() {
       setAmount('');
       setTimeout(refresh, 8000);
     } catch {
-      setSendError('The wallet did not send it. Nothing left your wallet.');
+      setSendError('The wallet did not confirm sending. Check your wallet history before trying again.');
     } finally {
       setSending(false);
     }

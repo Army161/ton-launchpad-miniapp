@@ -248,14 +248,16 @@ function Passport({ token }: { token: Token }) {
       text: 'Target reached. The STON.fi pool opens once anyone sends one transaction.',
     },
     {
-      label: 'Pool verified',
-      text: 'The contract opened the STON.fi pool and burned the LP.',
+      // `migrated` is set when the pool messages are sent, before STON.fi confirms them (docs/SECURITY.md #41), and the
+      // app does not read pool reserves yet, so this stage says the creation was sent, never that the pool is verified.
+      label: 'Pool creation sent',
+      text: 'The contract sent the STON.fi pool creation and the LP burn. Check the pool on STON.fi before trading.',
     },
   ];
   return (
     <section className={`panel ${styles.passport}`} aria-label="Graduation Passport">
       <p className="panel-title">Graduation Passport</p>
-      <p className="panel-sub">Verify liquidity before DEX trading.</p>
+      <p className="panel-sub">Verify liquidity on STON.fi before DEX trading.</p>
       <ol className={styles.passSteps}>
         {rows.map((r, i) => (
           <li

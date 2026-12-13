@@ -8,21 +8,11 @@ import { liveTokenFromCard, registerLiveTokens } from '../data/tokens';
 import { fetchChange24hMap } from '../lib/dexscreener';
 import { exploreTokens, type ExploreQuery } from '../lib/explore';
 import { formatChange, formatUsdPrice } from '../lib/format';
+import { fetchStonAssets, rawAddress, stonPriceUsd } from '../lib/stonAssets';
 import { cardFromView } from '../lib/tokenCards';
 import { useLaunchpadList } from '../lib/useLaunchpadList';
 import { watchedTokens } from '../lib/watchlist';
 import styles from './Home.module.css';
-
-const STON_ASSETS = 'https://api.ston.fi/v1/assets';
-
-type StonAsset = {
-  contract_address: string;
-  display_name?: string;
-  symbol?: string;
-  dex_usd_price?: string;
-  image_url?: string;
-  third_party_usd_price?: string;
-};
 
 type Market = { id: string; name: string; ticker: string; priceUsd: number; change24h: number | null; imageUrl: string };
 
@@ -48,18 +38,13 @@ function useDexMarkets(enabled: boolean) {
     setState('loading');
     (async () => {
       try {
-        const res = await fetch(STON_ASSETS);
-        if (!res.ok) throw new Error(`STON.fi answered ${res.status}`);
-        const data = (await res.json()) as { asset_list?: StonAsset[] };
-        const list = (data.asset_list ?? [])
-          .filter((a) => parseFloat(a.dex_usd_price ?? a.third_party_usd_price ?? '0') > 0 && a.symbol && a.display_name)
-          .slice(0, 20);
+        const list = (await fetchStonAssets()).filter((a) => stonPriceUsd(a) > 0 && a.symbol && a.display_name).slice(0, 20);
         const changes = await fetchChange24hMap(list.map((a) => a.contract_address));
         const mapped: Market[] = list.map((a) => ({
           id: a.contract_address,
           name: a.display_name ?? a.symbol ?? '?',
           ticker: (a.symbol ?? '').toUpperCase(),
-          priceUsd: parseFloat(a.dex_usd_price ?? a.third_party_usd_price ?? '0'),
+          priceUsd: stonPriceUsd(a),
           change24h: changes.get(a.contract_address) ?? null,
           imageUrl: a.image_url ?? '',
         }));
@@ -105,7 +90,10 @@ function marketCard(m: Market): TokenCardData {
 function matchesMarket(m: Market, text: string): boolean {
   const q = text.trim().replace(/^\$/, '').toLowerCase();
   if (!q) return true;
-  return m.name.toLowerCase().includes(q) || m.ticker.toLowerCase().includes(q) || m.id.toLowerCase() === q;
+  if (m.name.toLowerCase().includes(q) || m.ticker.toLowerCase().includes(q)) return true;
+  // An address matches by identity, so EQ…, UQ… and raw 0:… forms of the same jetton all find it.
+  const raw = rawAddress(text.trim());
+  return raw !== null && raw === rawAddress(m.id);
 }
 
 /** Discover: the launchpad's home screen. */

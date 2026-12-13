@@ -4,6 +4,7 @@ import { spotPriceTon, VIRTUAL_TON, VIRTUAL_TOKENS } from '../lib/contracts';
 import { CONFIG } from '../lib/config';
 import { fetchLaunchpadToken, type TokenView } from '../lib/launchpadApi';
 import { isValidLink, LINK_KEYS, type LinkKey } from '../lib/metadata';
+import { fetchStonAssets, findStonAsset, rawAddress, stonPriceUsd } from '../lib/stonAssets';
 
 export type Token = {
   id: string;
@@ -112,6 +113,30 @@ export function liveTokenFromCard(card: {
   };
 }
 
+/**
+ * A token the launchpad does not know, looked up in STON.fi's list: a saved DEX token or a DEX deep link opened on a
+ * fresh page, before any list put it in the cache. Null when STON.fi does not list it or cannot be read.
+ */
+export async function findDexToken(id: string): Promise<Token | null> {
+  // Not an address: nothing to look up, and STON.fi is not asked.
+  if (!rawAddress(id)) return null;
+  try {
+    const asset = findStonAsset(await fetchStonAssets(), id);
+    if (!asset) return null;
+    return liveTokenFromCard({
+      id,
+      name: asset.display_name ?? asset.symbol ?? '?',
+      ticker: (asset.symbol ?? '').toUpperCase(),
+      priceUsd: stonPriceUsd(asset),
+      change24h: null,
+      color: '#30A1F5',
+      imageUrl: asset.image_url ?? '',
+    });
+  } catch {
+    return null;
+  }
+}
+
 /** A lookup the API could not answer (it could not read the chain) is retried this long after it ended. */
 const RETRY_MS = 5000;
 /** Automatic retries in a row; a lookup that succeeds starts the count again. */
@@ -195,8 +220,20 @@ export function useToken(id: string, holder?: string | null, { retryNotFound = f
     const l = await fetchLaunchpadToken(id, holder);
     // A lookup started after this one (a retry, another token) has the newer answer: drop this one.
     if (seq !== latest.current) return;
-    if (l.status === 'ok') show(l.token, l.balance);
-    else update((v) => ({ outcome: l.status, status: v.token ? v.status : l.status }));
+    if (l.status === 'ok') {
+      show(l.token, l.balance);
+      return;
+    }
+    if (l.status === 'not-found') {
+      const dex = await findDexToken(id);
+      if (seq !== latest.current) return;
+      if (dex) {
+        registerLiveTokens([dex]);
+        update(() => ({ token: dex, status: 'ready', outcome: 'ok', retries: 0 }));
+        return;
+      }
+    }
+    update((v) => ({ outcome: l.status, status: v.token ? v.status : l.status }));
   }, [id, holder, current, update, show]);
 
   useEffect(() => {

@@ -14,8 +14,9 @@ type Props = {
 };
 
 export function TokenAvatar({ label, size = 40, imageUrl, alt = '' }: Props) {
-  const [broken, setBroken] = useState(false);
-  if (imageUrl && !broken) {
+  // Remember which URL failed, so a new image URL for the same card gets its own try.
+  const [failedUrl, setFailedUrl] = useState<string | undefined>();
+  if (imageUrl && imageUrl !== failedUrl) {
     return (
       <img
         className={styles.avatarImg}
@@ -26,7 +27,7 @@ export function TokenAvatar({ label, size = 40, imageUrl, alt = '' }: Props) {
         style={{ width: size, height: size }}
         loading="lazy"
         referrerPolicy="no-referrer"
-        onError={() => setBroken(true)}
+        onError={() => setFailedUrl(imageUrl)}
       />
     );
   }

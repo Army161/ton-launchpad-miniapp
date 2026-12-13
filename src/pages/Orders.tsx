@@ -86,6 +86,7 @@ export function Orders() {
   const [helpOpen, setHelpOpen] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const [health, setHealth] = useState<Health | 'error' | null>(null);
+  const [statusTry, setStatusTry] = useState(0);
   const pending = usePendingList(connected ? address : null);
   const now = useNow();
 
@@ -103,11 +104,12 @@ export function Orders() {
     return () => {
       off = true;
     };
-  }, [statusOpen]);
+  }, [statusOpen, statusTry]);
 
   function openStatus() {
     setHealth(null);
     setStatusOpen(true);
+    setStatusTry((n) => n + 1);
   }
 
   return (
@@ -133,13 +135,13 @@ export function Orders() {
             </button>
           </EmptyState>
         ) : pending.length === 0 ? (
-          <EmptyState icon={<IconReceipt size={28} />} title="No pending transactions." text="Trades you sign from this device show here until the chain settles them." />
+          <EmptyState icon={<IconReceipt size={28} />} title="No pending transactions." text="Trades you sign from this device show here for up to 24 hours, until you check them against the chain on their trade page." />
         ) : (
           <div className={styles.list}>
             {pending.map((t) => (
               <PendingCard key={t.id} trade={t} now={now} />
             ))}
-            <p className={styles.note}>Only trades sent from this device are listed. Open a trade to check it against the chain.</p>
+            <p className={styles.note}>Only trades sent from this device are listed. This page does not read the chain itself: open a trade to check whether it settled.</p>
           </div>
         ))}
 

@@ -6,6 +6,8 @@ import type { TokenView } from '../src/lib/launchpadApi';
 import { imageProblem, validateIdentity } from '../src/lib/metadata';
 import { buildHoldings, formatTonValue, launchedNotHeld, portfolioTotal } from '../src/lib/portfolio';
 import { checkSend, SEND_FEE_RESERVE } from '../src/lib/send';
+import { fetchWalletTonBalance } from '../src/lib/tonapi';
+import { findStonAsset, stonPriceUsd, type StonAsset } from '../src/lib/stonAssets';
 import { cardFromView, tokenStatusLine } from '../src/lib/tokenCards';
 import {
   buyAmountForPercent,
@@ -35,6 +37,7 @@ import {
   parseWallet,
   removeWatchedWallet,
   toggleWatch,
+  watchToast,
   WATCH_LIMIT,
   WATCH_TOKENS_KEY,
   watchedTokens,
@@ -82,10 +85,12 @@ describe('watchlist', () => {
     expect('imageUrl' in second).toBe(false);
   });
 
-  it('refuses a new token at the limit and reports null', () => {
+  it('refuses a new token at the limit and says the list is full', () => {
     const full = Array.from({ length: WATCH_LIMIT }, (_, i) => ({ id: `EQ${i}`, name: 'n', ticker: 't', addedAt: i }));
     store.set(WATCH_TOKENS_KEY, JSON.stringify(full));
-    expect(toggleWatch(token)).toBeNull();
+    expect(toggleWatch(token)).toBe('full');
+    expect(watchToast('full', '$TKN')).toMatch(/full.*Remove one/);
+    expect(watchToast(null, '$TKN')).toBe('This device would not save your watchlist.');
     expect(watchedTokens.read()).toHaveLength(WATCH_LIMIT);
   });
 
@@ -187,7 +192,9 @@ describe('trade settings', () => {
   it('formats slippage as a percent', () => {
     expect(formatSlippage(100)).toBe('1%');
     expect(formatSlippage(50)).toBe('0.5%');
-    expect(formatSlippage(25)).toBe('0.3%');
+    expect(formatSlippage(25)).toBe('0.25%');
+    expect(formatSlippage(125)).toBe('1.25%');
+    expect(formatSlippage(10)).toBe('0.1%');
   });
 
   it('reads reduce-motion only when it is exactly true', () => {
@@ -331,8 +338,12 @@ describe('portfolio', () => {
     expect(portfolioTotal(toNano('1'), null)).toBeNull();
     const holdings = buildHoldings([jetton(20, (10n ** 15n).toString()), jetton(22, '1')], [view()], null);
     const total = portfolioTotal(toNano('2'), holdings);
-    expect(total?.valueTon).toBeCloseTo(2.03, 10);
+    // One holding has no price, so there is no total: only the priced part, kept apart.
+    expect(total?.valueTon).toBeNull();
+    expect(total?.knownTon).toBeCloseTo(2.03, 10);
     expect(total?.unpriced).toBe(1);
+    const priced = portfolioTotal(toNano('2'), holdings.filter((h) => h.valueTon !== null));
+    expect(priced?.valueTon).toBeCloseTo(2.03, 10);
   });
 
   it('lists launches the creator no longer holds, and only theirs', () => {
@@ -355,8 +366,8 @@ describe('token cards', () => {
   it('describes curve and graduated states', () => {
     expect(tokenStatusLine({ graduated: false, migrated: false, tradeCount: 1 })).toBe('On curve · 1 trade');
     expect(tokenStatusLine({ graduated: false, migrated: false, tradeCount: 3 })).toBe('On curve · 3 trades');
-    expect(tokenStatusLine({ graduated: true, migrated: false, tradeCount: 9 })).toBe('Graduated · pool opening');
-    expect(tokenStatusLine({ graduated: true, migrated: true, tradeCount: 9 })).toBe('Graduated · STON.fi pool open');
+    expect(tokenStatusLine({ graduated: true, migrated: false, tradeCount: 9 })).toBe('Graduated · pool pending');
+    expect(tokenStatusLine({ graduated: true, migrated: true, tradeCount: 9 })).toBe('Graduated · pool creation sent');
   });
 
   it('shows real progress on the curve', () => {
@@ -370,6 +381,12 @@ describe('token cards', () => {
     const card = cardFromView(view({ graduated: true, migrated: true, realTonRaised: '0', progressBps: 0 }));
     expect(card.raised).toBe(toNano('1500'));
     expect(card.progress).toBe(100);
+    expect(card.raisedAtLeast).toBe(true);
+  });
+
+  it('marks the raised amount exact when the real amount is known', () => {
+    expect(cardFromView(view()).raisedAtLeast).toBe(false);
+    expect(cardFromView(view({ graduated: true, realTonRaised: toNano('1500').toString() })).raisedAtLeast).toBe(false);
   });
 
   it('names an unnamed token', () => {
@@ -386,6 +403,10 @@ describe('avatar initials', () => {
     expect(avatarInitials('$qrecon')).toBe('QR');
     expect(avatarInitials('')).toBe('?');
     expect(avatarInitials(undefined)).toBe('?');
+    // Emoji stay whole (no lone UTF-16 surrogate halves).
+    expect(avatarInitials('🚀 Coin')).toBe('🚀C');
+    expect(avatarInitials('🚀1')).toBe('🚀1');
+    expect(avatarInitials('A🚀')).toBe('A🚀');
   });
 });
 
@@ -410,5 +431,57 @@ describe('creator studio validation', () => {
     expect(imageProblem('')).toBe('An image is required');
     expect(imageProblem('http://x.test/a.png')).toBe('Image must be an https URL');
     expect(imageProblem('https://x.test/a.png')).toBeNull();
+  });
+});
+
+describe('STON.fi asset lookup', () => {
+  const ston = 'EQA2kCVNwVsil2EM2mB0SkXytxCqQjS4mttjDpnXmwG9T6bO';
+  const list: StonAsset[] = [
+    { contract_address: 'EQCxE6mUtQJKFnGfaROTKOt1lZbDiiX1kCixRv7Nw2Id_sDs', symbol: 'USDT', dex_usd_price: '1' },
+    { contract_address: ston, symbol: 'STON', display_name: 'STON', dex_usd_price: '0.5' },
+  ];
+
+  it('finds a listed asset by any form of its address', () => {
+    expect(findStonAsset(list, ston)?.symbol).toBe('STON');
+    expect(findStonAsset(list, 'UQA2kCVNwVsil2EM2mB0SkXytxCqQjS4mttjDpnXmwG9T_sL')?.symbol).toBe('STON');
+    expect(findStonAsset(list, Address.parse(ston).toRawString())?.symbol).toBe('STON');
+  });
+
+  it('finds nothing for an unlisted address or text that is not an address', () => {
+    expect(findStonAsset(list, 'EQBJLEGjCAaZ7hLmW1LoJNa59nU6h4F56vhlk4s-4GKh9-55')).toBeUndefined();
+    expect(findStonAsset(list, 'not-an-address')).toBeUndefined();
+  });
+
+  it('reads a price only when STON.fi gives a positive one', () => {
+    expect(stonPriceUsd({ contract_address: ston, dex_usd_price: '0.5' })).toBe(0.5);
+    expect(stonPriceUsd({ contract_address: ston, third_party_usd_price: '2' })).toBe(2);
+    expect(stonPriceUsd({ contract_address: ston, dex_usd_price: 'abc' })).toBe(0);
+    expect(stonPriceUsd({ contract_address: ston })).toBe(0);
+  });
+});
+
+describe('wallet TON balance read', () => {
+  it('gives up after the timeout when the body never arrives', async () => {
+    const stalled = (() =>
+      Promise.resolve({ ok: true, json: () => new Promise(() => {}) } as unknown as Response)) as typeof fetch;
+    await expect(fetchWalletTonBalance('EQ-any', stalled, 20)).resolves.toBeNull();
+  });
+
+  it('gives up after the timeout when the request never answers', async () => {
+    const hung = ((_url: string, init?: RequestInit) =>
+      new Promise((_, reject) => init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))))) as typeof fetch;
+    await expect(fetchWalletTonBalance('EQ-any', hung, 20)).resolves.toBeNull();
+  });
+
+  it('reads a balance that answers in time', async () => {
+    const ok = (() => Promise.resolve({ ok: true, json: () => Promise.resolve({ balance: '2500000000' }) } as unknown as Response)) as typeof fetch;
+    await expect(fetchWalletTonBalance('EQ-any', ok, 1000)).resolves.toBe(2500000000n);
+  });
+});
+
+describe('review amount', () => {
+  it('shows every nano of the amount being sent', () => {
+    expect(nanoToInput(1234567891n, 9, 9)).toBe('1.234567891');
+    expect(nanoToInput(1000000000n, 9, 9)).toBe('1');
   });
 });
