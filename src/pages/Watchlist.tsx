@@ -45,7 +45,7 @@ export function Watchlist() {
 
   return (
     <div className={`page ${styles.page}`}>
-      <AppHeader title="Watch &" accent="Track" stack subtitle="Tokens and wallets you follow, saved on this device." />
+      <AppHeader scene={tab === 'alerts' ? 'falcon' : tab === 'wallets' ? 'links' : 'panther'} title="Watch &" accent="Track" stack subtitle="Tokens and wallets you follow, saved on this device." />
 
       <Segmented<Tab>
         label="Watchlist view"

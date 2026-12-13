@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { Artwork } from '../components/Artwork';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { Address } from '@ton/core';
 import { TokenUnavailable } from '../components/TokenUnavailable';
@@ -18,6 +19,8 @@ import { LINK_LABELS } from '../lib/metadata';
 import { newerTradeCount, RANGES, type Metric, type Range } from '../lib/tradeHistory';
 import { useTrades, type TradesState } from '../lib/useTrades';
 import styles from './TokenDetail.module.css';
+
+const Candles = lazy(() => import('../components/Candles'));
 
 type Tab = 'activity' | 'holders' | 'checks';
 
@@ -59,7 +62,7 @@ export function TokenDetail() {
   if (status === 'loading') {
     return (
       <div className="page page--no-nav">
-        <AppHeader title="TOKEN" accent="TERMINAL" back compact />
+        <AppHeader scene={tab === 'checks' ? 'shield' : 'racer'} title="TOKEN" accent="TERMINAL" back compact />
         <p className="loading-pulse" role="status">Loading token…</p>
       </div>
     );
@@ -89,7 +92,7 @@ export function TokenDetail() {
 
   return (
     <div className={`page page--no-nav page--wide ${styles.page}`}>
-      <AppHeader title="TOKEN" accent="TERMINAL" back compact />
+      <AppHeader scene={tab === 'checks' ? 'shield' : 'racer'} title="TOKEN" accent="TERMINAL" back compact />
       <TokenStrip token={token} />
 
       <div className={styles.grid}>
@@ -272,6 +275,7 @@ function History({
   onRetry: () => void;
   dexscreenerUrl: string;
 }) {
+  const [view, setView] = useState<'candles' | 'line'>('candles');
   const label = metric === 'price' ? 'Price history' : 'Market cap history';
   if (token.source !== 'launchpad') {
     return (
@@ -298,8 +302,7 @@ function History({
         <IconChart size={28} />
         <p className={styles.chartTitle}>{label}</p>
         <p className={styles.chartText} role="status">
-          {trades.status === 'error' ? 'Could not read the trades just now.' : 'No trade history for this token.'} No line
-          is drawn rather than a made-up one.
+          {trades.status === 'error' ? 'Could not read the trades just now.' : 'No trade history for this token.'}
         </p>
         {trades.status === 'error' && (
           <button type="button" className="btn-ghost btn-sm" onClick={onRetry}>Try again</button>
@@ -314,18 +317,25 @@ function History({
     notes.push(`Still reading older trades: ${history.trades.length.toLocaleString('en-US')} of ${history.tradeCount.toLocaleString('en-US')} so far.`);
   }
   if (history.truncated) notes.push('Showing the newest 2,000 trades.');
-  if (history.complete && history.trades.length === 0) notes.push('No trades yet: the line is the launch price.');
+
   if (token.graduated) notes.push('Bonding-curve trades only. After graduation, trades happen on STON.fi.');
   return (
     <section className={`panel ${styles.chart}`} aria-label={label}>
       <div className={styles.chartHead}>
         <p className={styles.chartTitle}>{label}</p>
-        <span className={styles.chartUnit}>TON · {range} steps</span>
+        <span className={styles.chartUnit}>TON · {range}</span>
       </div>
-      {history.launchedAt == null && history.trades.length === 0 ? (
-        <p className={styles.chartText}>Reading the launch…</p>
+      {history.trades.length === 0 ? (
+        <p className={styles.chartText}>{history.complete ? 'No trades yet.' : 'Reading trades…'}</p>
       ) : (
-        <PriceChart history={history} metric={metric} range={range} now={now} />
+        <>
+          <Segmented label="Chart style" value={view} onChange={setView}
+            options={[{ value: 'candles', label: 'Candles' }, { value: 'line', label: 'Line' }]} />
+          {view === 'line' ? <PriceChart history={history} metric={metric} range={range} now={now} /> :
+            <Suspense fallback={<p>Loading chart…</p>}>
+              <Candles key={token.id + range + metric} history={history} metric={metric} range={range} />
+            </Suspense>}
+        </>
       )}
       {notes.map((n) => (
         <p key={n} className={styles.chartNote}>{n}</p>
@@ -424,6 +434,7 @@ function Passport({ token }: { token: Token }) {
   ];
   return (
     <section className={`panel ${styles.passport}`} aria-label="Graduation Passport">
+      <Artwork scene="trophy" inset />
       <p className="panel-title">Graduation Passport</p>
       <p className="panel-sub">Verify liquidity on STON.fi before DEX trading.</p>
       <ol className={styles.passSteps}>
