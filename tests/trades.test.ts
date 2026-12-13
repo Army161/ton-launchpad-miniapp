@@ -226,6 +226,20 @@ describe('settleFromTrace', () => {
     expect(settleFromTrace(trade(sell), test1Traces()[2], test1)).toBe('settled');
   });
 
+  it('does not settle a creator\'s sell on the creator fee alone', () => {
+    const trace = traceAround(sell, [
+      child('SPAY=', TRADER_RAW, TEST1_RAW, '0x00000000', false, 'Sell proceeds'),
+      child('SFEE-C=', TRADER_RAW, TEST1_RAW, '0x00000000', true, 'Creator fee'),
+    ]);
+    expect(settleFromTrace(trade(sell), trace, test1)).toBe('failed');
+  });
+
+  it('reads the proceeds comment from toncenter\'s decoded form when the body is absent', () => {
+    const payout = child('SPAY=', TRADER_RAW, TEST1_RAW, '0x00000000');
+    payout.in_msg = { ...payout.in_msg, message_content: { decoded: { type: 'text_comment', comment: 'Sell proceeds' } } };
+    expect(settleFromTrace(trade(sell), traceAround(sell, [payout]), test1)).toBe('settled');
+  });
+
   it('fails a sell whose finished trace pays nobody', () => {
     const trace = traceAround(sell, [child('FEE=', Address.parseRaw(TEST1_RAW).toRawString(), TEST1_RAW, '0x00000000')]);
     expect(settleFromTrace(trade(sell), trace, test1)).toBe('failed');

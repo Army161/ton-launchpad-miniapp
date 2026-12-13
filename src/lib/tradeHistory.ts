@@ -78,19 +78,29 @@ export type ChartPoint = {
  * The line for one range: an opening point at the start of the window, then one point per bucket at the bucket's end
  * (or now, for the bucket still running) carrying the price after the last trade before it. A step drawn "after" each
  * point never shows a price before it happened. Empty when the launch time is unknown and there are no trades.
+ *
+ * When the API left older trades out (`truncated`), the price before the oldest one it sent is unknown, so the line
+ * starts at that trade with the price after it instead of inventing a flat launch-price stretch before it.
  */
-export function chartPoints(history: Pick<TradeHistory, 'trades' | 'launchedAt'>, range: Range, metric: Metric, now: number): ChartPoint[] {
+export function chartPoints(
+  history: Pick<TradeHistory, 'trades' | 'launchedAt'> & { truncated?: boolean },
+  range: Range,
+  metric: Metric,
+  now: number,
+): ChartPoint[] {
   const { trades } = history;
-  const start = history.launchedAt ?? trades[0]?.at;
+  const cut = history.truncated === true && trades.length > 0;
+  const start = cut ? trades[0].at : (history.launchedAt ?? trades[0]?.at);
   if (start == null) return [];
   const step = RANGE_SECONDS[range];
   const lastBucket = Math.floor(now / step) * step;
   const firstBucket = Math.max(Math.floor(start / step) * step, lastBucket - (MAX_BUCKETS - 1) * step);
   const scale = metric === 'mcap' ? TOTAL_SUPPLY_TOKENS : 1;
 
-  // The price going into the window: after the last trade before it, or the launch price.
+  // The price going into the window: after the last trade before it, or the launch price (after the oldest trade
+  // sent, when older ones were cut).
   let i = 0;
-  let price = LAUNCH_PRICE_TON;
+  let price = cut ? priceAfter(trades[0]) : LAUNCH_PRICE_TON;
   while (i < trades.length && trades[i].at < firstBucket) price = priceAfter(trades[i++]);
 
   const points: ChartPoint[] = [{ t: Math.max(firstBucket, Math.min(start, now)), value: price * scale, bucket: null, trades: 0 }];

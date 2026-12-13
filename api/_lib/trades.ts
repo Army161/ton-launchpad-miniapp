@@ -75,7 +75,7 @@ export type V3Message = {
   source?: string | null;
   destination?: string | null;
   opcode?: string | null;
-  message_content?: { body?: string | null } | null;
+  message_content?: { body?: string | null; decoded?: { type?: string; comment?: string } | null } | null;
 };
 
 export type V3Description = {
@@ -121,6 +121,25 @@ function sameAddress(a: string | null | undefined, b: Address): boolean {
     return false;
   }
 }
+
+/** The text comment a message carries (op 0 + UTF-8), read from its body, else from toncenter's decoded form. */
+function commentOf(m: V3Message | null | undefined): string | null {
+  const body = m?.message_content?.body;
+  if (body) {
+    try {
+      const s = Cell.fromBase64(body).beginParse();
+      if (s.remainingBits >= 32 && s.loadUint(32) === 0) return s.loadStringTail();
+      return null;
+    } catch {
+      return null;
+    }
+  }
+  const decoded = m?.message_content?.decoded;
+  return decoded?.type === 'text_comment' && typeof decoded.comment === 'string' ? decoded.comment : null;
+}
+
+/** The comment on the minter's payout to a seller (launchpad_jetton.tact); its fee messages say "Creator fee"/"Platform fee". */
+export const SELL_PROCEEDS_COMMENT = 'Sell proceeds';
 
 function opcodeOf(m: V3Message | null | undefined): number | null {
   if (!m?.opcode) return null;
@@ -217,7 +236,10 @@ export function settleFromTrace(
   } catch {
     return finished ? 'failed' : 'pending';
   }
-  const payout = children.find((tx) => sameAddress(tx.account, trader) && succeeded(tx));
+  // A seller who is also the creator (or treasury) gets a fee message too, so only the proceeds message counts.
+  const payout = children.find(
+    (tx) => sameAddress(tx.account, trader) && commentOf(tx.in_msg) === SELL_PROCEEDS_COMMENT && succeeded(tx),
+  );
   if (payout) return 'settled';
   return finished ? 'failed' : 'pending';
 }

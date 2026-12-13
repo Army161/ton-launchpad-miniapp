@@ -1,3 +1,4 @@
+import { beginCell } from '@ton/core';
 import type { V3Trace, V3Transaction } from '../../api/_lib/trades';
 
 /**
@@ -91,15 +92,27 @@ export const QRECON_TXS: V3Transaction[] = [
   }),
 ];
 
-/** A child transaction in a trace: `account` received a message from `source`. */
-export function child(hash: string, account: string, source: string, opcode: string | null, success = true): V3Transaction {
+/** A text-comment message body (op 0 + UTF-8) as toncenter sends it: a base64 BoC. */
+export function commentBody(text: string): string {
+  return beginCell().storeUint(0, 32).storeStringTail(text).endCell().toBoc().toString('base64');
+}
+
+/** A child transaction in a trace: `account` received a message from `source`, with text `comment` if given. */
+export function child(
+  hash: string,
+  account: string,
+  source: string,
+  opcode: string | null,
+  success = true,
+  comment?: string,
+): V3Transaction {
   return {
     account,
     hash,
     lt: '1',
     now: 1,
     description: success ? ok : { aborted: true, compute_ph: { success: false }, action: null },
-    in_msg: { source, destination: account, opcode },
+    in_msg: { source, destination: account, opcode, ...(comment ? { message_content: { body: commentBody(comment) } } : {}) },
   };
 }
 
@@ -126,18 +139,19 @@ export function test1Traces(): V3Trace[] {
   return [
     traceAround(buy, [
       child('MINT=', TEST1_WALLET_RAW, TEST1_RAW, '0x178d4519'),
-      child('BFEE-C=', TRADER_RAW, TEST1_RAW, '0x00000000'),
-      child('BFEE-P=', TREASURY_RAW, TEST1_RAW, '0x00000000'),
+      child('BFEE-C=', TRADER_RAW, TEST1_RAW, '0x00000000', true, 'Creator fee'),
+      child('BFEE-P=', TREASURY_RAW, TEST1_RAW, '0x00000000', true, 'Platform fee'),
     ]),
     // The 3-nanoTON sell: the 1-nanoTON platform fee aborted at the uninitialised treasury; the payout landed.
     traceAround(smallSell, [
-      child('SPAY1=', TRADER_RAW, TEST1_RAW, '0x00000000'),
-      child('SFEE1=', TREASURY_RAW, TEST1_RAW, '0x00000000', false),
+      child('SPAY1=', TRADER_RAW, TEST1_RAW, '0x00000000', true, 'Sell proceeds'),
+      child('SFEE1=', TREASURY_RAW, TEST1_RAW, '0x00000000', false, 'Platform fee'),
     ]),
+    // The trader is also TEST1's creator, so the creator fee lands on the same wallet as the payout.
     traceAround(sell, [
-      child('SPAY2=', TRADER_RAW, TEST1_RAW, '0x00000000'),
-      child('SFEE2-C=', TRADER_RAW, TEST1_RAW, '0x00000000'),
-      child('SFEE2-P=', TREASURY_RAW, TEST1_RAW, '0x00000000'),
+      child('SPAY2=', TRADER_RAW, TEST1_RAW, '0x00000000', true, 'Sell proceeds'),
+      child('SFEE2-C=', TRADER_RAW, TEST1_RAW, '0x00000000', true, 'Creator fee'),
+      child('SFEE2-P=', TREASURY_RAW, TEST1_RAW, '0x00000000', true, 'Platform fee'),
     ]),
   ];
 }

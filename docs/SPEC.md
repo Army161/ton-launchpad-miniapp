@@ -71,7 +71,8 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 - The Token Terminal's price chart and Activity feed (2026-12-13, ADR-015) show only real curve trades, read from
   the minter's TradeEvents and settled by trace. Price tab: the curve price after each trade, (30 TON + real TON
   raised) / (1B tokens − supply). Market cap tab: that price × 1B tokens. Windows 1m, 5m, 15m and 1h end now; the
-  price at the window's start is carried in from the last earlier trade (or the launch price). Activity lists each
+  price at the window's start is carried in from the last earlier trade (or the launch price). When older trades were
+  cut from the answer (`truncated`), the line starts at the oldest trade sent, since the price before it is unknown. Activity lists each
   trade newest first: side, TON, tokens, trader and time, with a Tonviewer link; a pending trade says so and a
   failed one (its mint or payout bounced) is marked Failed. The chart still plots it, because the minter's curve
   state moved and a bounced mint is not rolled back (SECURITY #45), so the chart always matches the headline price. While older trades are still being read the page says

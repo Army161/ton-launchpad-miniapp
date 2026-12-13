@@ -75,7 +75,8 @@ stored derivative is the trade index of `/api/trades` (below), which can always 
 logical time, 100 per page) and parses the external messages it emitted: TokenLaunched (`0x4c500101`, the launch
 time) and TradeEvent (`0x4c500102`: trader, side, TON, tokens, fees, real TON raised after the trade). Each trade is
 settled by its trace (`/traces`, 20 per call): a buy when the minter's `internal_transfer` (`0x178d4519`) to the
-buyer's jetton wallet succeeded, a sell when the payout reached the seller; failed when a finished trace has neither;
+buyer's jetton wallet succeeded, a sell when the minter's "Sell proceeds" comment message to the seller succeeded (not
+a "Creator fee"/"Platform fee" message, which a creator or treasury seller also receives); failed when a finished trace has neither;
 pending until the trace finishes. One run per request reads within a 6 s budget, using the same spaced, retried
 session as the v2 reads, stops once the index has as many trades as the minter's live `tradeCount`, and otherwise
 answers with `complete: false` so the next request carries on. `api/_lib/tradeStore.ts` keeps the index as one JSON

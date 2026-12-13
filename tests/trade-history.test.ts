@@ -92,6 +92,13 @@ describe('chartPoints', () => {
     expect(chartPoints({ trades: [], launchedAt: null }, '1h', 'price', LAUNCH)).toEqual([]);
   });
 
+  it('starts at the oldest trade sent, not the launch price, when older trades were cut', () => {
+    const now = BUY_AT + 3600;
+    const points = chartPoints({ trades: [BUY], launchedAt: LAUNCH, truncated: true }, '1h', 'price', now);
+    expect(points[0]).toMatchObject({ t: BUY_AT, value: priceAfter(BUY), bucket: null });
+    expect(points.some((p) => p.value === LAUNCH_PRICE_TON)).toBe(false);
+  });
+
   it('draws a flat launch line for a token with no trades', () => {
     const points = chartPoints({ trades: [], launchedAt: LAUNCH }, '15m', 'price', LAUNCH + 3600);
     expect(points.every((p) => p.value === LAUNCH_PRICE_TON)).toBe(true);

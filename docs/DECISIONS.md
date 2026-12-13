@@ -207,7 +207,8 @@ Token Terminal. (ADR-014 is taken by the automatic STON.fi graduation on PR #19,
   `/transactions` on the minter) gives the full history with no contract change, and the emitted real TON raised
   plus the running supply give the exact curve price after every trade.
 - Settlement by trace, never by balance deltas: a buy counts as settled only when the mint to the buyer's jetton
-  wallet succeeded in the same trace, a sell only when the payout reached the seller; a finished trace without it
+  wallet succeeded in the same trace, a sell only when the minter's "Sell proceeds" payout reached the seller (a seller
+  who is also the creator or treasury gets a fee message on the same wallet, so a fee never counts); a finished trace without it
   marks the trade failed, and an unfinished one leaves it pending. A failed trade stays on the chart because the
   minter's curve state did move (SECURITY #45); Activity labels it Failed.
 - Storage: one JSON index per token in the project's existing Vercel Blob store (the one image uploads use), under

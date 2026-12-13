@@ -16,7 +16,7 @@ until its pull request is merged on the founder's ask.
   (`trades/v1/<env>/<network>/…`), written only when the version read is still current.
 - The Token Terminal's chart (Price and Market cap, 1m / 5m / 15m / 1h) and Activity feed read it; the "Planned"
   chart placeholder is gone. A partial history is labelled "Still reading older trades.", never shown as complete.
-- Checks: `npm test` 407/407 (20 files; `tests/trades.test.ts` and `tests/trade-history.test.ts` include the real
+- Checks: `npm test` 410/410 (20 files; `tests/trades.test.ts` and `tests/trade-history.test.ts` include the real
   mainnet QRECON and TEST1 transactions as fixtures), `npm run lint` 0 errors, `npm run build` passes. Contracts
   untouched. The preview's `/api/trades` against the live chain is the open live check (VERIFICATION, live gates).
 - Merging into `clawdbot-permanent` deploys production, so it waits on the founder's go.
