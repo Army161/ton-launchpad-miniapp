@@ -91,7 +91,7 @@ done
 
 vercel deploy --prod
 
-PROD_URL="${VERCEL_PROD_URL:-https://ton-launchpad-miniapp.vercel.app}"
+PROD_URL="${VERCEL_PROD_URL:-https://tonlaunchpad.app}"
 cat <<EOF
 
 Launch steps done. Factory: $FACTORY

@@ -1,7 +1,7 @@
 import { Address } from '@ton/core';
 
 const origin =
-  typeof window !== 'undefined' ? window.location.origin : 'https://ton-launchpad-miniapp.vercel.app';
+  typeof window !== 'undefined' ? window.location.origin : 'https://tonlaunchpad.app';
 
 // Public client configuration only. Secrets never go in VITE_* variables.
 export const CONFIG = {

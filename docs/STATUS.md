@@ -9,6 +9,15 @@ Telegram (open the app, connect a wallet, launch and trade a token). Image uploa
 2026-11-19 13:54 UTC. The free AI image generator (ADR-012) is built and proven on a preview; it is not in production
 until its pull request is merged on the founder's ask.
 
+## Custom domain tonlaunchpad.app 2026-12-13 (branch `claude/project-thread-42zouo`, not merged)
+
+`tonlaunchpad.app` (primary) and `www.tonlaunchpad.app` (308 to the apex) are added to the Vercel project; the vercel.app
+URL stays as an alias. DNS records are in `docs/CLOUDFLARE.md`; the founder added them in Cloudflare (DNS only) and
+Vercel saw them at 21:36 UTC. The certificate did not issue on its own and was issued from the Vercel API at 21:50 UTC
+(auto-renew on). HTTPS, `/api/health` and the www redirect answer on the new domain (`docs/VERIFICATION.md`, "Custom
+domain"). This branch moves the TON Connect manifest and the documented production URL to the new domain. Production
+`VITE_MANIFEST_URL` changes with the merge, and BotFather moves only after the live manifest shows the new domain.
+
 ## Trade indexer, price chart and Activity feed 2026-12-13 (PR #29, branch `claude/project-thread-dzgyae`, not merged)
 
 - `GET /api/trades?address=` indexes a launchpad token's curve trades from the minter's TradeEvents (toncenter v3) and
@@ -92,7 +101,7 @@ Live check 2026-12-11 18:26 UTC (production deploy of 11da46b): `/api/health` ok
 | STON.fi router (mainnet, pin) | `EQDx--jUU9PUtHltPYZX7wdzIi0SPY3KZ8nvOs0iZvQJd6Ql` (v2.2 constant product, passed the mainnet-fork rehearsal) |
 | Factory address (mainnet) | `EQBJLEGjCAaZ7hLmW1LoJNa59nU6h4F56vhlk4s-4GKh9-55` (deployed 2026-11-19 10:04 UTC from the owner wallet, transaction `e7d83327e5f39f15c8e9cfaf2220a7afb9886cd16bfc8067fc6f951c4ff4f9e9`) |
 | Factory owner (mainnet) | `UQAilXDBqbF_t4Bd1qRJEqgLoJVXom6-LOIDkVYZt8lRkhCH` (the founder's wallet that approved the deploy) |
-| Production URL | https://ton-launchpad-miniapp.vercel.app (deployed explicitly from `clawdbot-permanent`; pushes there build previews only, see the branch note above) |
+| Production URL | https://tonlaunchpad.app (custom domain since 2026-12-13; https://ton-launchpad-miniapp.vercel.app stays live as an alias and serves the same deployment; deployed explicitly from `clawdbot-permanent`; pushes there build previews only, see the branch note above) |
 | Bot | @TONLaunchpad_Bot (Main App) |
 | Liquidity manager | refund fallback only (ADR-009); the deployer wallet (founder's choice, 2026-11-18), on mainnet the owner wallet above |
 | STON.fi router | chosen at deploy (`STON_ROUTER_ADDRESS`); graduation seeds it on-chain |
