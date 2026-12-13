@@ -160,5 +160,7 @@ function clock(t: number): string {
 function timeLabel(t: number, span: number): string {
   const d = new Date(t * 1000);
   if (span > 2 * 86400) return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  // Under a minute the one tick is not on a whole minute, so it shows its seconds.
+  if (span < 60) return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
   return clock(t);
 }

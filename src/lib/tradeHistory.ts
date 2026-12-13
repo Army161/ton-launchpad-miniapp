@@ -133,7 +133,8 @@ export function chartPoints(
 
 /**
  * Evenly spaced times across [t0, t1], rounded to whole minutes. Ticks that rounding pushes outside the span, or onto
- * a minute another tick already has, are dropped, so a short span gets fewer ticks (none under a minute).
+ * a minute another tick already has, are dropped, so a short span gets fewer ticks. A span with no whole minute in it
+ * gets one tick at its middle, to the second, so the axis is never left without a time.
  */
 export function timeTicks(t0: number, t1: number, count: number): number[] {
   const out: number[] = [];
@@ -141,6 +142,7 @@ export function timeTicks(t0: number, t1: number, count: number): number[] {
     const t = Math.round((t0 + ((t1 - t0) * (i + 0.5)) / count) / 60) * 60;
     if (t >= t0 && t <= t1 && !out.includes(t)) out.push(t);
   }
+  if (out.length === 0 && count > 0 && t1 >= t0) out.push(Math.round((t0 + t1) / 2));
   return out;
 }
 

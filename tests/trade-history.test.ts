@@ -211,8 +211,9 @@ describe('timeTicks', () => {
     expect(ticks).toEqual([6060, 6120, 6180]);
   });
 
-  it('gives no tick to a span with no whole minute in it', () => {
-    expect(timeTicks(6010, 6050, 3)).toEqual([]);
+  it('gives a span with no whole minute in it one tick at its middle', () => {
+    expect(timeTicks(6010, 6050, 3)).toEqual([6030]);
+    expect(timeTicks(6010, 6010, 3)).toEqual([6010]);
   });
 });
 

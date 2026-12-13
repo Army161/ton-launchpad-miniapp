@@ -23,7 +23,7 @@ until its pull request is merged on the founder's ask.
 - CodeRabbit's second review (7 minor findings) fixed with tests: create-only first write, completeness judged per
   request, traces found by hash and asked for one per id, chart clock and tick fixes, headline price refreshed when
   the history is ahead of the token. Follow-up: a cut history draws nothing while its oldest trade is ahead of this
-  device's clock.
+  device's clock, and a window under a minute gets one time label to the second.
 - Merging into `clawdbot-permanent` deploys production, so it waits on the founder's go.
 
 ## Bandana Edition redesign 2026-12-13 (branch `claude/project-thread-luudyi`, not merged)

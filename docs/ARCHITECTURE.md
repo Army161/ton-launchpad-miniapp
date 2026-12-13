@@ -158,7 +158,8 @@ Without a key it reads about 5 known tokens or 2 new ones per refresh, so a fres
   (inline SVG, Price and Market cap tabs, 1m / 5m / 15m / 1h) and `components/TradeFeed.tsx` draw them. The chart
   leaves out trades stamped after this device's clock (a clock behind the chain's), draws nothing for a cut history
   whose oldest trade is still ahead of that clock, and drops time ticks that
-  rounding pushes outside the window or onto the same minute. When a complete history counts more trades than the
+  rounding pushes outside the window or onto the same minute; a window with no whole minute in it gets one tick at
+  its middle, labelled to the second. When a complete history counts more trades than the
   token the page shows, TokenDetail looks the token up again so the headline price matches the chart
   (`newerTradeCount`); a history still catching up never does.
 - In the notes below, "Buy and Sell" means the two modes of QuickTrade and "My Tokens" means Portfolio.
