@@ -111,6 +111,15 @@ describe('chartPoints', () => {
     expect(points.some((p) => p.value === LAUNCH_PRICE_TON)).toBe(false);
   });
 
+  it('draws nothing for a cut history until its oldest trade is at or before now', () => {
+    const cutHistory = { trades: [BUY], launchedAt: LAUNCH, truncated: true };
+    // This clock runs behind the chain: the oldest trade sent is still in the future.
+    expect(chartPoints(cutHistory, '1m', 'price', BUY_AT - 10)).toEqual([]);
+    expect(chartPoints(cutHistory, '1h', 'price', BUY_AT - 1)).toEqual([]);
+    // Once the clock reaches it, the chart opens on it.
+    expect(chartPoints(cutHistory, '1m', 'price', BUY_AT)[0]).toMatchObject({ t: BUY_AT, value: priceAfter(BUY) });
+  });
+
   it('draws a flat launch line for a token with no trades', () => {
     const points = chartPoints({ trades: [], launchedAt: LAUNCH }, '15m', 'price', LAUNCH + 3600);
     expect(points.every((p) => p.value === LAUNCH_PRICE_TON)).toBe(true);

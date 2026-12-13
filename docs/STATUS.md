@@ -16,13 +16,14 @@ until its pull request is merged on the founder's ask.
   (`trades/v1/<env>/<network>/…`), written only when the version read is still current.
 - The Token Terminal's chart (Price and Market cap, 1m / 5m / 15m / 1h) and Activity feed read it; the "Planned"
   chart placeholder is gone. A partial history is labelled "Still reading older trades.", never shown as complete.
-- Checks: `npm test` 422/422 (20 files; `tests/trades.test.ts` and `tests/trade-history.test.ts` include the real
+- Checks: `npm test` 423/423 (20 files; `tests/trades.test.ts` and `tests/trade-history.test.ts` include the real
   mainnet QRECON and TEST1 transactions as fixtures), `npm run lint` 0 errors, `npm run build` passes. Contracts
   untouched. Live check PASS 2026-12-13 19:29 UTC: the PR preview's `/api/trades` returned TEST1's 3 trades and
   QRECON's 1 trade, all settled and complete, matching the chain (VERIFICATION, live gates).
 - CodeRabbit's second review (7 minor findings) fixed with tests: create-only first write, completeness judged per
   request, traces found by hash and asked for one per id, chart clock and tick fixes, headline price refreshed when
-  the history is ahead of the token.
+  the history is ahead of the token. Follow-up: a cut history draws nothing while its oldest trade is ahead of this
+  device's clock.
 - Merging into `clawdbot-permanent` deploys production, so it waits on the founder's go.
 
 ## Bandana Edition redesign 2026-12-13 (branch `claude/project-thread-luudyi`, not merged)

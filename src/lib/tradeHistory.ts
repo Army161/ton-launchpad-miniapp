@@ -100,6 +100,9 @@ export function chartPoints(
 ): ChartPoint[] {
   const { trades } = history;
   const cut = history.truncated === true && trades.length > 0;
+  // A cut history opens at its oldest trade's price. If that trade is still ahead of this device's clock, there is
+  // nothing to draw yet: opening on it would put a future price at `now`.
+  if (cut && trades[0].at > now) return [];
   const start = cut ? trades[0].at : (history.launchedAt ?? trades[0]?.at);
   if (start == null) return [];
   const step = RANGE_SECONDS[range];
