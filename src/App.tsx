@@ -44,8 +44,8 @@ function Shell() {
         <Route path="/settings/trading" element={<TradeSettings />} />
         <Route path="/orders" element={<Orders />} />
         <Route path="/token/:id" element={<TokenDetail />} />
-        <Route path="/buy/:id" element={<QuickTrade mode="buy" />} />
-        <Route path="/sell/:id" element={<QuickTrade mode="sell" />} />
+        <Route path="/buy/:id" element={<QuickTrade key="buy" mode="buy" />} />
+        <Route path="/sell/:id" element={<QuickTrade key="sell" mode="sell" />} />
         <Route path="/explore" element={<Explore />} />
         <Route path="/profile" element={<Profile />} />
         {CONFIG.factoryDeployPage && (

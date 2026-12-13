@@ -42,6 +42,7 @@ export function AppHeader({
   stack = false,
   subtitle,
   back,
+  onBack,
   action,
   compact = false,
 }: {
@@ -52,12 +53,15 @@ export function AppHeader({
   subtitle?: ReactNode;
   /** Show a back button; a string is the route to go to, `true` goes back in history. */
   back?: string | boolean;
+  /** Runs instead of the route change, for a screen whose back step is internal (a form's previous step). */
+  onBack?: () => void;
   action?: ReactNode;
   compact?: boolean;
 }) {
   const navigate = useNavigate();
   const goBack = () => {
-    if (typeof back === 'string') navigate(back);
+    if (onBack) onBack();
+    else if (typeof back === 'string') navigate(back);
     else if (window.history.length > 1) navigate(-1);
     else navigate('/');
   };

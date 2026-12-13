@@ -10,7 +10,7 @@ import { useWallet } from '../context/WalletContext';
 import { useToken, type Token } from '../data/tokens';
 import { buildMigrateBody, MIGRATE_VALUE } from '../lib/contracts';
 import { CONFIG, explorerUrl, friendlyAddress, walletDisplayAddress } from '../lib/config';
-import { formatChange, formatTonPrice } from '../lib/format';
+import { formatChange, formatTonPrice, formatUsdPrice } from '../lib/format';
 import { waitForToken } from '../lib/launchpadApi';
 import { LINK_LABELS } from '../lib/metadata';
 import styles from './TokenDetail.module.css';
@@ -63,13 +63,17 @@ export function TokenDetail() {
   const dexscreenerUrl = `https://dexscreener.com/ton/${token.id}`;
   const stonfiUrl = `https://app.ston.fi/swap?ft=${token.id}&tt=TON`;
 
+  // A STON.fi market read from the DEX feed has a USD price but no TON one; show the USD price rather than a dash.
+  const usdOnly = token.priceTon <= 0 && token.priceUsd > 0;
   const bigValue =
     metric === 'price'
-      ? formatTonPrice(token.priceTon)
+      ? usdOnly
+        ? formatUsdPrice(token.priceUsd)
+        : formatTonPrice(token.priceTon)
       : token.marketCapTon > 0
         ? `${Math.round(token.marketCapTon).toLocaleString('en-US')} TON`
         : '— TON';
-  const hasValue = metric === 'price' ? token.priceTon > 0 : token.marketCapTon > 0;
+  const hasValue = metric === 'price' ? token.priceTon > 0 || usdOnly : token.marketCapTon > 0;
 
   return (
     <div className={`page page--no-nav page--wide ${styles.page}`}>

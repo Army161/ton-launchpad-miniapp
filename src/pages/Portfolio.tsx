@@ -7,7 +7,7 @@ import { AppHeader, EmptyState, Segmented } from '../components/ui';
 import { useWallet } from '../context/WalletContext';
 import { CONFIG, explorerUrl } from '../lib/config';
 import { formatTon } from '../lib/contracts';
-import { buildHoldings, formatTonValue, portfolioTotal, type Holding } from '../lib/portfolio';
+import { buildHoldings, formatTonValue, launchedNotHeld, portfolioTotal, type Holding } from '../lib/portfolio';
 import { fetchWalletJettons, type JettonBalance } from '../lib/tonapi';
 import { useLaunchpadList } from '../lib/useLaunchpadList';
 import { usePendingList } from '../lib/usePendingList';
@@ -71,6 +71,7 @@ export function Portfolio() {
     [jettons, tokens, address],
   );
   const total = portfolioTotal(balance, holdings);
+  const launched = useMemo(() => (holdings ? launchedNotHeld(tokens, holdings, address) : []), [tokens, holdings, address]);
 
   return (
     <div className={`page ${styles.page}`}>
@@ -152,6 +153,30 @@ export function Portfolio() {
             </p>
           ) : (
             holdings.map((h) => <HoldingRow key={h.id} h={h} />)
+          )}
+          {launched.length > 0 && (
+            <>
+              <span className="caps-label">Launched by you, not held</span>
+              {launched.map((t) => (
+                <Link key={t.address} to={`/token/${t.address}`} className={`panel ${styles.row}`}>
+                  <TokenAvatar label={t.symbol || t.name} imageUrl={t.image} size={40} />
+                  <div className={styles.rowMain}>
+                    <div className={styles.rowTitle}>
+                      {t.name}
+                      <span className="pill">Launched by you</span>
+                    </div>
+                    <div className={styles.rowSub}>
+                      {t.symbol ? `$${t.symbol}` : ''}
+                      {t.graduated ? ' · Graduated' : ''}
+                    </div>
+                  </div>
+                  <div className={styles.rowEnd}>
+                    <span className="num">0</span>
+                    <span className={styles.rowEndSub}>held</span>
+                  </div>
+                </Link>
+              ))}
+            </>
           )}
         </section>
       ) : tab === 'activity' ? (

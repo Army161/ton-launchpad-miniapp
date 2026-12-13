@@ -285,12 +285,13 @@ export function Create() {
 
   return (
     <div className={`page page--no-nav ${styles.page}`}>
-      <AppHeader title={heading} accent={accent} back={step === 1 ? '/' : true} compact />
-      {step > 1 && (
-        <button type="button" className="sr-only" onClick={() => setStep((s) => (s - 1) as Step)}>
-          Previous step
-        </button>
-      )}
+      <AppHeader
+        title={heading}
+        accent={accent}
+        back={step === 1 ? '/' : true}
+        onBack={step > 1 ? () => !busy && setStep((s) => (s - 1) as Step) : undefined}
+        compact
+      />
       <Stepper steps={steps} label="Launch steps" />
 
       {step === 1 && (

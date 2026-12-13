@@ -76,6 +76,17 @@ export function buildHoldings(jettons: readonly JettonBalance[], tokens: readonl
   return out;
 }
 
+/**
+ * Launchpad tokens the wallet created that are not among its holdings (launched without a first buy, or sold out), so
+ * a creator can still find every launch. Newest list order is kept.
+ */
+export function launchedNotHeld(tokens: readonly TokenView[], holdings: readonly Holding[], wallet: string | null): TokenView[] {
+  const me = wallet ? raw(wallet) : null;
+  if (!me) return [];
+  const held = new Set(holdings.map((h) => raw(h.id)).filter((r): r is string => r !== null));
+  return tokens.filter((t) => raw(t.creator) === me && !held.has(raw(t.address) ?? ''));
+}
+
 export type PortfolioTotal = { valueTon: number; unpriced: number } | null;
 
 /**

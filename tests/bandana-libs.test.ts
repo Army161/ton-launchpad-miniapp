@@ -4,7 +4,7 @@ import { avatarInitials } from '../src/lib/avatarInitials';
 import { BUY_GAS, MIN_TRADE, SELL_VALUE } from '../src/lib/contracts';
 import type { TokenView } from '../src/lib/launchpadApi';
 import { imageProblem, validateIdentity } from '../src/lib/metadata';
-import { buildHoldings, formatTonValue, portfolioTotal } from '../src/lib/portfolio';
+import { buildHoldings, formatTonValue, launchedNotHeld, portfolioTotal } from '../src/lib/portfolio';
 import { checkSend, SEND_FEE_RESERVE } from '../src/lib/send';
 import { cardFromView, tokenStatusLine } from '../src/lib/tokenCards';
 import {
@@ -333,6 +333,16 @@ describe('portfolio', () => {
     const total = portfolioTotal(toNano('2'), holdings);
     expect(total?.valueTon).toBeCloseTo(2.03, 10);
     expect(total?.unpriced).toBe(1);
+  });
+
+  it('lists launches the creator no longer holds, and only theirs', () => {
+    const held = view();
+    const soldOut = view({ address: friendly(23, { bounceable: true }), name: 'Sold Out' });
+    const stranger = view({ address: friendly(24, { bounceable: true }), creator: friendly(2) });
+    const holdings = buildHoldings([jetton(20, '1000')], [held, soldOut, stranger], friendly(1));
+    expect(launchedNotHeld([held, soldOut, stranger], holdings, friendly(1)).map((t) => t.name)).toEqual(['Sold Out']);
+    expect(launchedNotHeld([held, soldOut], [], friendly(1))).toHaveLength(2);
+    expect(launchedNotHeld([held], [], null)).toEqual([]);
   });
 
   it('formats TON values', () => {
