@@ -1,21 +1,22 @@
+import { useState } from 'react';
+import { avatarInitials } from '../lib/avatarInitials';
 import styles from './TokenAvatar.module.css';
 
 type Props = {
-  emoji?: string;
-  color: string;
+  /** Token name or ticker: without an image the avatar shows its initials. */
+  label?: string;
   size?: number;
   imageUrl?: string;
   alt?: string;
+  /** Kept for callers that still pass them; the Bandana avatar is neutral grey. */
+  emoji?: string;
+  color?: string;
 };
 
-export function TokenAvatar({
-  emoji = '🪙',
-  color,
-  size = 40,
-  imageUrl,
-  alt = '',
-}: Props) {
-  if (imageUrl) {
+export function TokenAvatar({ label, size = 40, imageUrl, alt = '' }: Props) {
+  // Remember which URL failed, so a new image URL for the same card gets its own try.
+  const [failedUrl, setFailedUrl] = useState<string | undefined>();
+  if (imageUrl && imageUrl !== failedUrl) {
     return (
       <img
         className={styles.avatarImg}
@@ -26,23 +27,13 @@ export function TokenAvatar({
         style={{ width: size, height: size }}
         loading="lazy"
         referrerPolicy="no-referrer"
+        onError={() => setFailedUrl(imageUrl)}
       />
     );
   }
-
   return (
-    <div
-      className={styles.avatar}
-      style={{
-        width: size,
-        height: size,
-        fontSize: size * 0.48,
-        background: `linear-gradient(135deg, ${color}55, ${color}22)`,
-        borderColor: `${color}66`,
-      }}
-      aria-hidden
-    >
-      {emoji}
+    <div className={styles.avatar} style={{ width: size, height: size, fontSize: Math.round(size * 0.36) }} aria-hidden>
+      {avatarInitials(label)}
     </div>
   );
 }

@@ -119,7 +119,16 @@ Without a key it reads about 5 known tokens or 2 new ones per refresh, so a fres
 - `lib/contracts.ts` — message builders (tested byte-for-byte against the compiled ABI), curve maths, exact decimal parsing.
 - `lib/metadata.ts` — TEP-64 on-chain metadata build/parse and validation.
 - `contracts/*` — generated Tact wrappers used to derive token and wallet addresses.
-- Pages: Home (launchpad from `/api/tokens`, graduated from STON.fi), Create, TokenDetail, Buy, Sell, My Tokens, Profile.
+- Pages (Bandana Edition, 2026-12-13): Home (Discover: launchpad from `/api/tokens`, graduated from STON.fi), Explore,
+  Watchlist (`/watchlist`, tokens and watched wallets), Create (`/launch`), Portfolio (`/portfolio`, replaces My Tokens),
+  WalletHub (`/wallet`), TradeSettings (`/settings/trading`), Orders (`/orders`: pending trades, history, planned
+  automation), TokenDetail, QuickTrade (`/buy/:id` and `/sell/:id`, replaces Buy and Sell), Profile ("Your Setup").
+- Device-only state goes through `lib/localStore.ts` (one typed key per store, parsed field by field, a `storage`
+  event keeps tabs in sync, a missing store reads as the fallback and a write reports failure): `lib/watchlist.ts`,
+  `lib/tradeSettings.ts` (also display preferences). Pure helpers with tests: `lib/tradeMath.ts` (spendable balance,
+  percent sells, price impact), `lib/send.ts` (checks before a wallet is asked to sign), `lib/portfolio.ts` (values
+  and totals that stay `null` when unknown), `lib/tokenCards.ts`.
+- In the notes below, "Buy and Sell" means the two modes of QuickTrade and "My Tokens" means Portfolio.
 - When `/api/tokens` cannot be loaded, Home says "Could not load tokens. Try again shortly." with a Try again button
   (and fetches once more after 5 s by itself), never "No launchpad tokens yet". A `partial` list gets the line "Some
   tokens could not be loaded right now." My Tokens says when the tokens you created may be missing.

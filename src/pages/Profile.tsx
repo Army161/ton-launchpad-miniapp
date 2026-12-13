@@ -1,18 +1,23 @@
-import { BrandHero } from '../components/Brand';
+import { Link } from 'react-router-dom';
 import { ConnectButton } from '../components/ConnectButton';
-import { IconTon, IconWallet, IconChart } from '../components/Icons';
+import { IconBell, IconEye, IconGear, IconLink, IconPencil, IconReceipt, IconShield, IconTon, IconWallet } from '../components/Icons';
 import { TokenAvatar } from '../components/TokenAvatar';
+import { AppHeader, MenuRow, Toggle } from '../components/ui';
 import { useAuth } from '../context/AuthContext';
-import { useWallet } from '../context/WalletContext';
 import { useToast } from '../context/ToastContext';
-import { CONFIG, walletDisplayAddress } from '../lib/config';
+import { useWallet } from '../context/WalletContext';
+import { CONFIG, explorerUrl } from '../lib/config';
 import { inviteLink } from '../lib/referral';
-import styles from './Profile.module.css';
+import { displayPrefs, formatSlippage, saveTradeSettings, tradeSettings } from '../lib/tradeSettings';
+import styles from './Hub.module.css';
 
+/** "Your Setup": the Telegram account, trade presets, app preferences, wallet links and the invite link. */
 export function Profile() {
   const { user, isTelegram, loading } = useAuth();
   const { connected, address, friendlyAddress, connect, disconnect } = useWallet();
   const { showToast } = useToast();
+  const settings = tradeSettings.use();
+  const prefs = displayPrefs.use();
   const invite = connected && address ? inviteLink(address, CONFIG.twaReturnUrl, window.location.origin) : '';
 
   async function copyInvite() {
@@ -24,84 +29,132 @@ export function Profile() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="page">
-        <p className="muted loading-pulse">Loading profile...</p>
-      </div>
-    );
+  function setQuickReview(on: boolean) {
+    if (!saveTradeSettings({ ...settings, quickReview: on })) showToast('Could not save. Storage is unavailable');
+  }
+
+  function setReduceMotion(on: boolean) {
+    if (!displayPrefs.write({ ...prefs, reduceMotion: on })) showToast('Could not save. Storage is unavailable');
   }
 
   return (
     <div className={`page ${styles.page}`}>
-      <BrandHero
-        title="My"
-        accent="Profile"
-        aside={<ConnectButton compact />}
-        subtitle="Your Telegram account and TON wallet."
-      />
+      <AppHeader title="Your" accent="Setup" action={<ConnectButton />} subtitle="Your account, trading defaults and app preferences." />
 
-      <div className={styles.userRow}>
-        <span className={styles.avatarRing}>
-          <TokenAvatar emoji={user?.firstName?.[0] ?? '👤'} color="#30A1F5" size={60} imageUrl={user?.photoUrl} />
-        </span>
-        <div className={styles.userNames}>
-          <strong>{user?.firstName ?? 'Guest'}</strong>
-          {user?.username && <span className={styles.handle}>@{user.username}</span>}
-          {isTelegram && <span className={styles.tag}>Telegram Mini App</span>}
-        </div>
-      </div>
-
-      <div className={styles.infoRow}>
-        <span className={styles.infoIcon}>
-          <IconWallet size={24} />
-        </span>
-        <div className={styles.infoText}>
-          <span className={styles.infoLabel}>Wallet</span>
-          <span className={styles.mono}>{connected && address ? walletDisplayAddress(address) : 'Not connected'}</span>
-        </div>
-      </div>
-
-      <div className={styles.infoRow}>
-        <span className={styles.infoIcon}>
-          <IconTon size={24} />
-        </span>
-        <div className={styles.infoText}>
-          <span className={styles.infoLabel}>Network</span>
-          <span>{CONFIG.network === 'mainnet' ? 'TON Mainnet' : 'TON Testnet'}</span>
-        </div>
-      </div>
-
-      <div className={styles.infoRow}>
-        <span className={styles.infoIcon}>
-          <IconChart size={24} />
-        </span>
-        <div className={styles.infoText}>
-          <span className={styles.infoLabel}>Trading fee</span>
-          <span>{CONFIG.tradeFeePercent}% ({CONFIG.creatorFeeShare}% creator / {CONFIG.platformFeeShare}% platform)</span>
-        </div>
-      </div>
-
-      {invite && (
-        <div className={styles.infoRow}>
-          <span className={styles.infoIcon}>
-            <IconChart size={24} />
-          </span>
-          <div className={styles.infoText}>
-            <span className={styles.infoLabel}>Invite link · you earn {CONFIG.referrerFeeShare}% of the fee on buys made through it (a share under 0.0005 TON is not paid, so buys under about 0.125 TON earn nothing)</span>
-            <span className={styles.mono} style={{ wordBreak: 'break-all' }}>{invite}</span>
-            <button type="button" className="btn-ghost" onClick={copyInvite}>Copy invite link</button>
+      <div className={`panel ${styles.row}`}>
+        <TokenAvatar label={user?.firstName ?? 'Guest'} imageUrl={user?.photoUrl} size={52} />
+        <div className={styles.rowMain}>
+          <div className={styles.rowTitle}>{loading ? 'Loading…' : user?.firstName ?? 'Guest'}</div>
+          <div className={styles.rowSub}>
+            {user?.username ? `@${user.username}` : isTelegram ? 'Telegram account' : 'Open in Telegram to sign in'}
           </div>
         </div>
-      )}
+        {isTelegram && <span className="pill pill--ok">Telegram</span>}
+      </div>
 
-      <button
-        type="button"
-        className={`${connected ? 'btn-secondary' : 'btn-primary'} ${styles.walletBtn}`}
-        onClick={connected ? disconnect : connect}
-      >
+      <div className={styles.twoCol}>
+        <section className="panel">
+          <div className={styles.cardHead}>
+            <div>
+              <div className={styles.cardTitle}>Trade presets</div>
+              <div className={styles.cardSub}>Used by Quick Buy and Quick Sell on every token.</div>
+            </div>
+            <MenuEditButton />
+          </div>
+          <span className={`caps-label ${styles.presetLabel}`}>Buy</span>
+          <div className={styles.presetLine}>
+            {settings.buyPresets.map((p) => (
+              <span key={p} className="chip num">{p} TON</span>
+            ))}
+          </div>
+          <span className={`caps-label ${styles.presetLabel}`}>Sell</span>
+          <div className={styles.presetLine}>
+            {settings.sellPercents.map((p) => (
+              <span key={p} className="chip num">{p}%</span>
+            ))}
+          </div>
+          <div className={styles.toggleRow} style={{ marginTop: 8 }}>
+            <span className={styles.toggleText}>
+              Quick review
+              <span className={styles.toggleSub}>Show the summary sheet before your wallet opens.</span>
+            </span>
+            <Toggle checked={settings.quickReview} onChange={setQuickReview} label="Quick review" />
+          </div>
+          <p className={styles.note}>
+            Slippage: buy {formatSlippage(settings.buySlippageBps)}, sell {formatSlippage(settings.sellSlippageBps)}.
+          </p>
+        </section>
+
+        <section className="panel">
+          <div className={styles.cardTitle}>Preferences</div>
+          <div className="menu" style={{ marginTop: 8 }}>
+            <MenuRow icon={<IconBell size={20} />} label="Telegram alerts" sub="Price and launch alerts by message" trailing={<span className="planned">Planned</span>} />
+            <MenuRow icon={<IconBell size={20} />} label="Quiet hours" trailing={<span className="planned">Planned</span>} />
+            <MenuRow icon={<IconTon size={20} />} label="Display currency" value="TON" trailing={null} />
+            <MenuRow
+              icon={<IconEye size={20} />}
+              label="Reduce motion"
+              sub="Turns off shimmer and slide animations"
+              trailing={<Toggle checked={prefs.reduceMotion} onChange={setReduceMotion} label="Reduce motion" />}
+            />
+          </div>
+        </section>
+      </div>
+
+      <section className="panel">
+        <div className={styles.cardTitle}>Wallet & trading</div>
+        <div className="menu" style={{ marginTop: 8 }}>
+          <MenuRow icon={<IconWallet size={20} />} label="Wallet" sub={connected ? friendlyAddress : 'Not connected'} to="/wallet" />
+          <MenuRow icon={<IconGear size={20} />} label="Trade settings" sub="Presets, slippage and confirmations" to="/settings/trading" />
+          <MenuRow icon={<IconReceipt size={20} />} label="Orders" sub="Pending trades from this device" to="/orders" />
+          <MenuRow icon={<IconTon size={20} />} label="Network" value={CONFIG.network === 'mainnet' ? 'TON Mainnet' : 'TON Testnet'} trailing={null} />
+          <MenuRow
+            icon={<IconShield size={20} />}
+            label="Trading fee"
+            value={`${CONFIG.tradeFeePercent}%`}
+            sub={`${CONFIG.creatorFeeShare}% to the creator, ${CONFIG.platformFeeShare}% to the platform`}
+            trailing={null}
+          />
+        </div>
+      </section>
+
+      <section className="panel panel--glow">
+        <div className={styles.cardHead}>
+          <div>
+            <div className={styles.cardTitle}>Invite & earn</div>
+            <div className={styles.cardSub}>
+              You earn {CONFIG.referrerFeeShare}% of the fee on buys made through your link (a share under 0.0005 TON is not
+              paid, so buys under about 0.125 TON earn nothing).
+            </div>
+          </div>
+          <IconLink size={22} />
+        </div>
+        {invite ? (
+          <>
+            <div className={styles.address}>{invite}</div>
+            <div className={styles.rowActions}>
+              <button type="button" className="btn-primary btn-sm" onClick={copyInvite}>Copy invite link</button>
+              <a className="btn-secondary btn-sm" href={explorerUrl(address!)} target="_blank" rel="noreferrer">
+                See verified referral receipts
+              </a>
+            </div>
+          </>
+        ) : (
+          <p className={styles.note}>Connect your wallet to get your invite link. Your share is paid to that wallet.</p>
+        )}
+      </section>
+
+      <button type="button" className={connected ? 'btn-secondary' : 'btn-primary'} onClick={connected ? disconnect : connect}>
         {connected ? `Disconnect ${friendlyAddress}` : 'Connect Wallet'}
       </button>
     </div>
+  );
+}
+
+function MenuEditButton() {
+  return (
+    <Link to="/settings/trading" className={styles.iconBtn} aria-label="Edit trade presets">
+      <IconPencil size={20} />
+    </Link>
   );
 }

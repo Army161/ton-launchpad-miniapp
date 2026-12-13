@@ -1,0 +1,70 @@
+/* Shared layout for the hub screens: Portfolio, Watchlist, Profile (Your Setup), Wallet, Trade settings, Orders. */
+.page { gap: 14px; }
+
+/* A panel heading: title on the left, a small action (pencil, pill) on the right. */
+.cardHead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.cardTitle { font-size: 16px; font-weight: 700; color: var(--white); }
+.cardSub { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.iconBtn { display: inline-flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); margin: -10px -10px -10px 0; border: none; background: none; color: var(--highlight); border-radius: 12px; }
+
+/* The big figure on Portfolio and Wallet: "— TON" until a real value exists. */
+.bigValue { display: flex; align-items: baseline; gap: 8px; font-size: 34px; font-weight: 800; color: var(--white); line-height: 1.1; }
+.bigUnit { font-size: 18px; font-weight: 700; color: var(--muted); }
+.statGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.stat { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(5, 9, 16, 0.5); }
+.statValue { margin-top: 2px; font-size: 17px; font-weight: 700; color: var(--white); }
+.note { margin-top: 10px; font-size: 12px; color: var(--muted); }
+
+.list { display: flex; flex-direction: column; gap: 10px; }
+
+/* One line per asset, saved wallet, or pending trade. */
+.row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; color: inherit; text-decoration: none; }
+a.row:hover, a.row:focus-visible { border-color: var(--line-strong); }
+.rowMain { flex: 1; min-width: 0; }
+.rowTitle { display: flex; align-items: center; gap: 6px; font-size: 15px; font-weight: 700; color: var(--white); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowSub { margin-top: 1px; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rowEnd { text-align: right; font-size: 15px; font-weight: 700; color: var(--white); white-space: nowrap; }
+.rowEndSub { display: block; font-size: 12px; font-weight: 500; color: var(--muted); }
+.rowActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+
+/* Preset chips that only display (the edit happens on Trade settings). */
+.presetLine { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.presetLabel { margin-top: 12px; }
+.presetLabel:first-of-type { margin-top: 0; }
+
+/* Wallet hub */
+.balanceTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.actionBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.address { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; word-break: break-all; color: var(--white); padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(5, 9, 16, 0.6); }
+
+/* Forms on panels and sheets */
+.form { display: flex; flex-direction: column; gap: 12px; }
+.formRow { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: end; }
+.fieldGroup { display: flex; flex-direction: column; }
+
+/* Planned features: shown so the design is complete, clearly not working yet. */
+.plannedCard { opacity: 0.92; }
+.plannedRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; font-size: 14px; color: var(--white); }
+.plannedRow + .plannedRow { border-top: 1px solid var(--line); }
+.fakeField { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; margin-top: 6px; padding: 10px 14px; border-radius: 12px; border: 1px dashed var(--line-strong); color: var(--muted); font-size: 14px; }
+
+.none { padding: 14px 4px; text-align: center; font-size: 14px; color: var(--muted); }
+.linkBtn { align-self: flex-start; }
+
+/* Trade settings */
+.presetEdit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.percentEdit { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.presetEdit .input, .percentEdit .input { margin-top: 0; padding: 10px 8px; text-align: center; }
+.toggleRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0; }
+.toggleRow + .toggleRow { border-top: 1px solid var(--line); }
+.toggleText { flex: 1; font-size: 15px; font-weight: 600; color: var(--white); }
+.toggleSub { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+
+/* Orders */
+.trade { display: flex; flex-direction: column; gap: 12px; padding: 14px; }
+.tradeTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+@media (min-width: 1024px) {
+  .twoCol { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+}

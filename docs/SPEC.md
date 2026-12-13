@@ -48,7 +48,8 @@ Metadata is stored on-chain (TEP-64). No demo path may masquerade as a real tran
 ## Trading
 
 Users can get a quote from live reserves, buy, sell, see pending/confirmed/failed state and errors. Both directions
-carry a 1% slippage limit enforced on-chain; a failed limit refunds the buyer or returns the seller's tokens.
+carry a slippage limit enforced on-chain: 1% by default, or the value the user picks in the trade settings (0.1% to
+50%), sent as the trade's minimum out; a failed limit refunds the buyer or returns the seller's tokens.
 A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
 
 ## Graduation
@@ -58,6 +59,15 @@ A sell is a burn from the seller's own jetton wallet; the curve pays TON for it.
   supply straight from the token contract and locks the LP at the zero address (ADR-009). The liquidity manager only
   receives liquidity if STON.fi refunds the provision.
 - The founder is not required to spend 1,500 TON on mainnet to test it.
+
+## Screens and honest data (Bandana Edition, 2026-12-13)
+
+- Bottom bar: Discover, Watchlist, Launch, Portfolio, Profile (the Wallet hub opens from Profile). Also Explore, Token, Quick Trade (buy and sell), Trade
+  Settings, Order Center and Your Setup.
+- Watchlist, watched wallets, trade settings and display preferences are kept on the device only.
+- Missing data is never shown as zero: an unknown balance, value or total reads "—".
+- Features that do not work yet are labelled "Planned" and never pretend to run: alerts, quiet hours, watch rooms,
+  price-impact alert, address book, price chart, Recover initial, limit orders, take profit, stop loss, recurring buys.
 
 ## External feeds
 

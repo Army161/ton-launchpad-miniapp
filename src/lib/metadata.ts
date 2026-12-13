@@ -69,8 +69,8 @@ export function isValidLink(key: LinkKey, value: string): boolean {
   return hosts.some((h) => host === h || host === `www.${h}` || host === `m.${h}`);
 }
 
-/** Returns a list of human-readable problems; empty means valid. */
-export function validateMetadata(m: TokenMetadata): string[] {
+/** Problems in the Identity step of the Creator Studio: everything but the image. Empty means valid. */
+export function validateIdentity(m: Omit<TokenMetadata, 'image'>): string[] {
   const errors: string[] = [];
   const name = m.name.trim();
   const symbol = m.symbol.trim();
@@ -78,13 +78,24 @@ export function validateMetadata(m: TokenMetadata): string[] {
   if (name.length > METADATA_LIMITS.name) errors.push(`Name must be at most ${METADATA_LIMITS.name} characters`);
   if (!/^[A-Z0-9]{2,10}$/.test(symbol)) errors.push('Ticker must be 2–10 letters or digits');
   if (m.description.length > METADATA_LIMITS.description) errors.push(`Description must be at most ${METADATA_LIMITS.description} characters`);
-  if (!m.image) errors.push('An image is required');
-  else if (!isHttpsUrl(m.image) || m.image.length > METADATA_LIMITS.url) errors.push('Image must be an https URL');
   for (const key of LINK_KEYS) {
     const value = m[key];
     if (value && !isValidLink(key, value)) errors.push(LINK_LABELS[key].error);
   }
   return errors;
+}
+
+/** The problem with a token image URL (the Artwork step), or null when it is usable. */
+export function imageProblem(image: string): string | null {
+  if (!image) return 'An image is required';
+  if (!isHttpsUrl(image) || image.length > METADATA_LIMITS.url) return 'Image must be an https URL';
+  return null;
+}
+
+/** Returns a list of human-readable problems; empty means valid. */
+export function validateMetadata(m: TokenMetadata): string[] {
+  const image = imageProblem(m.image);
+  return [...validateIdentity(m), ...(image ? [image] : [])];
 }
 
 /** TEP-64 on-chain content cell (0x00 prefix + sha256-keyed snake dictionary). */

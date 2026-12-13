@@ -3,15 +3,18 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid;
   flex-shrink: 0;
   line-height: 1;
+  font-weight: 700;
+  color: var(--white);
+  background: #4a5568;
+  letter-spacing: 0.01em;
 }
 
 .avatarImg {
   border-radius: 50%;
   object-fit: cover;
   flex-shrink: 0;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--panel);
+  border: 1px solid var(--line);
 }

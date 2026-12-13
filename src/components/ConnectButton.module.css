@@ -1,28 +1,27 @@
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 8px 14px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 16px;
   border-radius: 999px;
-  border: 1.5px solid #6cc4ff;
-  background: rgba(2, 4, 9, 0.9);
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
+  border: 1px solid var(--line-strong);
+  background: rgba(7, 11, 18, 0.88);
+  color: var(--white);
+  font-size: 14px;
+  font-weight: 600;
   white-space: nowrap;
-  box-shadow: 0 0 14px rgba(31, 155, 255, 0.5);
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s;
 }
 
 .btn:hover {
-  border-color: var(--ton-blue);
+  border-color: var(--highlight);
 }
 
 .connected {
-  border-color: rgba(46, 229, 138, 0.55);
-  box-shadow: 0 0 12px rgba(46, 229, 138, 0.22);
+  border-color: rgba(40, 181, 246, 0.6);
 }
 
 .connected svg {
-  color: var(--success);
+  color: var(--highlight);
 }

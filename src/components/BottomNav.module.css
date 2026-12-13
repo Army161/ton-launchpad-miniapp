@@ -5,17 +5,19 @@
   transform: translateX(-50%);
   width: 100%;
   max-width: 480px;
-  height: calc(var(--nav-h) + 8px + var(--safe-bottom));
-  padding: 8px 8px calc(8px + var(--safe-bottom));
+  height: calc(var(--nav-h) + var(--safe-bottom));
+  padding: 6px 4px calc(6px + var(--safe-bottom));
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  background: rgba(2, 4, 9, 0.94);
+  grid-template-columns: repeat(5, 1fr);
+  background: rgba(7, 11, 18, 0.96);
   -webkit-backdrop-filter: blur(14px);
   backdrop-filter: blur(14px);
-  border-top: 1.5px solid rgba(60, 140, 255, 0.55);
-  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6), 0 -2px 14px rgba(31, 120, 255, 0.25);
+  border-top: 1px solid var(--line);
   z-index: 50;
+}
+
+.railBrand {
+  display: none;
 }
 
 .item {
@@ -23,23 +25,68 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  color: var(--text-muted);
+  gap: 3px;
+  min-height: var(--tap);
+  color: var(--muted);
   font-size: 11px;
   font-weight: 600;
   border-radius: 12px;
-  padding: 4px;
   transition: color 0.15s;
 }
 
 .item:hover {
-  color: var(--text);
+  color: var(--white);
 }
 
 .active {
-  color: var(--ton-blue);
+  color: var(--highlight);
 }
 
-.active svg {
-  filter: drop-shadow(0 0 8px rgba(31, 155, 255, 0.75));
+.item:focus-visible {
+  outline: 2px solid var(--highlight);
+  outline-offset: -2px;
+}
+
+@media (max-width: 1023px) {
+  .hideMobile {
+    display: none;
+  }
+}
+
+/* Desktop: a left rail with the wordmark on top. */
+@media (min-width: 1024px) {
+  .nav {
+    position: sticky;
+    top: 0;
+    left: auto;
+    bottom: auto;
+    transform: none;
+    max-width: none;
+    width: 232px;
+    height: 100vh;
+    padding: 24px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border-top: none;
+    border-right: 1px solid var(--line);
+    grid-row: 1 / span 2;
+  }
+
+  .railBrand {
+    display: block;
+    padding: 4px 10px 22px;
+  }
+
+  .item {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 10px 14px;
+    font-size: 15px;
+  }
+
+  .active {
+    background: rgba(25, 94, 242, 0.16);
+  }
 }
